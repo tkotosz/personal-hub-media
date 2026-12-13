@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Presentation\Cli\Worker;
+
+use AMQPChannel;
+use App\Presentation\Events\HandleEvent;
+use App\Presentation\Events\Subscriptions;
+use Generator;
+use PDO;
+use PersonalHub\Sdk\Purge\PurgeRunner;
+use Psr\Clock\ClockInterface;
+use Psr\Log\LoggerInterface;
+use Throwable;
+use Tkotosz\CloudEventsOutbox\Amqp\AmqpConsumer;
+use Tkotosz\CloudEventsOutbox\Amqp\AmqpPublisher;
+use Tkotosz\CloudEventsOutbox\Pdo\OutboxRelay;
+use Turnout\Console\Outcome;
+use Turnout\Console\Tone;
+use Turnout\Pipeline\Ask;
+use Turnout\Pipeline\Effects;
+use Turnout\Pipeline\Stop;
+
+/**
+ * The worker's rounds, until asked to stop: the outbox sent to the broker, then the events
+ * waiting on the service's queue handled. A round that fails is logged and the next one tries
+ * again (a broker restarting, a database busy). After each round it reports, so a stop (Ctrl+C,
+ * SIGTERM from `docker stop`) ends it between rounds. Once a day (and at start) it purges the
+ * entries deleted more than 30 days ago (`PurgeRunner`). The outbox is sent no faster than 200
+ * events a second (personal-hub `contract/search.md`: a reindex sends every entry at once).
+ */
+final readonly class Work
+{
+    /** microseconds to wait after each event sent: 200 a second at most */
+    private const int PER_EVENT = 5000;
+
+    public function __construct(
+        private PDO $pdo,
+        private AMQPChannel $channel,
+        private HandleEvent $handle,
+        private PurgeRunner $purges,
+        private ClockInterface $clock,
+        private LoggerInterface $logger,
+    ) {
+    }
+
+    /** @return Generator<int, Round, mixed, Outcome> */
+    #[Effects]
+    public function __invoke(WorkerInput $input): Generator
+    {
+        $relay = new OutboxRelay($this->pdo, new AmqpPublisher($this->channel));
+        $consumer = new AmqpConsumer($this->channel, Subscriptions::QUEUE, Subscriptions::PATTERNS);
+        $purgedOn = null;
+        for ($round = 1;; ++$round) {
+            $today = $this->clock->now()->format('Y-m-d');
+            if ($purgedOn !== $today) {
+                $this->purge();
+                $purgedOn = $today;
+            }
+            [$sent, $handled] = $this->round($relay, $consumer);
+            if ($sent > 0) {
+                usleep($sent * self::PER_EVENT);
+            }
+            if ($input->once || (yield from Ask::for(new Round($round, $sent, $handled))) instanceof Stop) {
+                return Outcome::text()->with(Tone::Note, "Stopped after $round rounds");
+            }
+            if ($sent === 0 && $handled === 0) {
+                sleep($input->pause);
+            }
+        }
+    }
+
+    private function purge(): void
+    {
+        try {
+            $this->purges->run();
+        } catch (Throwable $exception) {
+            $this->logger->error(
+                'The purge failed: {message}',
+                ['message' => $exception->getMessage(), 'exception' => $exception],
+            );
+        }
+    }
+
+    /** @return array{int, int} how many events it sent, and handled */
+    private function round(OutboxRelay $relay, AmqpConsumer $consumer): array
+    {
+        $sent = 0;
+        $handled = 0;
+        try {
+            // at most 100 of each a round, so a stop never waits long
+            $sent = $relay->relay(100);
+            $handled = $consumer->receive($this->handle, 100);
+        } catch (Throwable $exception) {
+            $this->logger->error(
+                'A worker round failed: {message}',
+                ['message' => $exception->getMessage(), 'exception' => $exception],
+            );
+        }
+        if ($sent > 0 || $handled > 0) {
+            $this->logger->info('Worker round', ['sent' => $sent, 'handled' => $handled]);
+        }
+
+        return [$sent, $handled];
+    }
+}

@@ -1,0 +1,217 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@shareable"])
+
+"Point in time, UTC, ISO 8601 with milliseconds."
+scalar DateTime
+
+"What an entry is."
+enum MediaKind {
+  MOVIE
+  SERIES
+  ANIME
+  MANGA
+  BOOK
+  GAME
+}
+
+"Where the owner is with an entry."
+enum MediaStatus {
+  FINISHED
+  IN_PROGRESS
+  PAUSED
+  DROPPED
+  "Wants to watch, read or play it (a game owned and never played is here too)."
+  WANT_TO
+}
+
+"An entry's titles: any may be missing, not all."
+type MediaTitles {
+  hungarian: String
+  english: String
+  "In the original language (romanized for Japanese titles from MyAnimeList)."
+  original: String
+}
+
+"A page about the entry elsewhere."
+type MediaLink {
+  "A short id: imdb, myanimelist, goodreads, steam, or any other."
+  site: String!
+  url: String!
+}
+
+"The owner's rating, on the scale it was given on."
+type MediaRating {
+  score: Int!
+  "5 (Goodreads stars) or 10."
+  scale: Int!
+  "The score out of 10, for comparing across scales."
+  outOfTen: Float!
+}
+
+"Something the owner watched, read or played, or wants to."
+type MediaEntry {
+  id: ID!
+  kind: MediaKind!
+  "The title shown: Hungarian, else English, else the original."
+  title: String!
+  titles: MediaTitles!
+  "The source's own type, as written there (TV Mini Series, OVA, Paperback)."
+  format: String
+  year: Int
+  "Directors, authors, studios, developers, in order."
+  creators: [String!]!
+  links: [MediaLink!]!
+  status: MediaStatus!
+  rating: MediaRating
+  "One line."
+  note: String
+  "How far: 12/24 episodes, 45 chapters, 778.7 hours played."
+  progress: String
+  "YYYY, YYYY-MM or YYYY-MM-DD."
+  startedOn: String
+  "YYYY, YYYY-MM or YYYY-MM-DD."
+  finishedOn: String
+  "The day the owner rated it at its source (IMDb)."
+  ratedOn: String
+  "How many times finished (re-watches, re-reads); 0 when not finished."
+  times: Int!
+  "Where it was imported from (imdb:tt9000001, myanimelist-anime:90001, goodreads:70001, steam:700001)."
+  sourceIds: [String!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  "Set while it is in the bin (restorable for 30 days)."
+  deletedAt: DateTime
+}
+
+type MediaEntryConnection {
+  nodes: [MediaEntry!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PageInfo @shareable {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+type UserError @shareable {
+  path: [String!]
+  code: String!
+  message: String!
+}
+
+type MediaEntryPayload {
+  entry: MediaEntry
+  userErrors: [UserError!]!
+}
+
+"What an import did."
+type MediaImport {
+  "myanimelist, goodreads, imdb or steam."
+  source: String!
+  "Entries read from the export."
+  read: Int!
+  added: Int!
+  "Already in the hub (by their source ids; deleted ones too): left as they are."
+  alreadyThere: Int!
+  "Left out: their fields were not an entry's (problems lists the first ones)."
+  skipped: Int!
+  problems: [String!]!
+}
+
+type ImportMediaExportPayload {
+  import: MediaImport
+  userErrors: [UserError!]!
+}
+
+input MediaLinkInput {
+  site: String!
+  url: String!
+}
+
+input MediaRatingInput {
+  score: Int!
+  "5 or 10 (default)."
+  scale: Int = 10
+}
+
+input CreateMediaEntryInput {
+  kind: MediaKind!
+  hungarianTitle: String
+  englishTitle: String
+  originalTitle: String
+  format: String
+  year: Int
+  creators: [String!]
+  links: [MediaLinkInput!]
+  status: MediaStatus!
+  rating: MediaRatingInput
+  note: String
+  progress: String
+  startedOn: String
+  finishedOn: String
+  ratedOn: String
+  "Defaults to 1 when finished, else 0."
+  times: Int
+}
+
+"Only the fields given change; a field given as null is cleared."
+input UpdateMediaEntryInput {
+  id: ID!
+  kind: MediaKind
+  hungarianTitle: String
+  englishTitle: String
+  originalTitle: String
+  format: String
+  year: Int
+  creators: [String!]
+  links: [MediaLinkInput!]
+  status: MediaStatus
+  rating: MediaRatingInput
+  note: String
+  progress: String
+  startedOn: String
+  finishedOn: String
+  ratedOn: String
+  times: Int
+}
+
+input ImportMediaExportInput {
+  "The uploaded file's path in the hub's files, in the media folder: media/imports/<name>."
+  path: String!
+}
+
+type Query {
+  "Entries, newest added first; filtered by kinds, statuses and the least rating out of 10 (then only rated ones)."
+  mediaEntries(
+    first: Int = 20
+    after: String
+    kinds: [MediaKind!]
+    statuses: [MediaStatus!]
+    minOutOfTen: Float
+    "Only the entries in the bin."
+    deleted: Boolean = false
+  ): MediaEntryConnection!
+  "An entry by its id, also when it is in the bin."
+  mediaEntry(id: ID!): MediaEntry
+  "The whole history the filters keep, as plain text, one line per entry (kind | titles | year | status | rating | progress | note), by kind and title: what to read before recommending."
+  mediaHistory(kinds: [MediaKind!], statuses: [MediaStatus!], minOutOfTen: Float): String!
+}
+
+type Mutation {
+  "Adds an entry by hand."
+  createMediaEntry(input: CreateMediaEntryInput!): MediaEntryPayload!
+  "Changes the fields given."
+  updateMediaEntry(input: UpdateMediaEntryInput!): MediaEntryPayload!
+  "Moves an entry to the bin (restorable for 30 days)."
+  deleteMediaEntry(id: ID!): MediaEntryPayload!
+  "Brings an entry back from the bin."
+  restoreMediaEntry(id: ID!): MediaEntryPayload!
+  "Imports a MyAnimeList list export (anime or manga, .xml or .xml.gz); adds only what the hub lacks."
+  importMyAnimeListExport(input: ImportMediaExportInput!): ImportMediaExportPayload!
+  "Imports a Goodreads library export (CSV); adds only what the hub lacks."
+  importGoodreadsExport(input: ImportMediaExportInput!): ImportMediaExportPayload!
+  "Imports an IMDb ratings export (CSV); adds only what the hub lacks."
+  importImdbRatings(input: ImportMediaExportInput!): ImportMediaExportPayload!
+  "Imports the Steam profile's Games page saved as a single file (MHTML); adds only what the hub lacks."
+  importSteamGamesPage(input: ImportMediaExportInput!): ImportMediaExportPayload!
+}

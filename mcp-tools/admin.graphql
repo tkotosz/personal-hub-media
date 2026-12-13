@@ -1,0 +1,88 @@
+# The service's tools for Claude (personal-hub contract/mcp-tools.md): one named operation per
+# tool; inputs come from the variables, descriptions from the directive and the schema.
+
+query MediaHistory($kinds: [MediaKind!], $statuses: [MediaStatus!], $minOutOfTen: Float)
+@mcpTool(name: "media_history", description: "The owner's whole history of movies, series, anime, manga, books and games (or the kinds and statuses asked for) as plain text, one line per entry: kind | titles | year | status | rating out of 10 | progress | note. Read it before recommending what to watch, read or play next: FINISHED with a high rating = loved, DROPPED = disliked, WANT_TO = already on the list (don't recommend those again). Ratings are sparse for anime (the status is the signal) and absent for games (the playtime in progress is the signal).") {
+  mediaHistory(kinds: $kinds, statuses: $statuses, minOutOfTen: $minOutOfTen)
+}
+
+query MediaListEntries($first: Int = 50, $after: String, $kinds: [MediaKind!], $statuses: [MediaStatus!], $minOutOfTen: Float, $deleted: Boolean = false)
+@mcpTool(name: "media_list_entries", description: "Lists entries with their ids and every field, newest added first (at most 100 a page; page with `after` = the previous page's endCursor). Use it to find an entry's id before changing it; for reading the whole history use media_history. deleted: true lists the bin.") {
+  mediaEntries(first: $first, after: $after, kinds: $kinds, statuses: $statuses, minOutOfTen: $minOutOfTen, deleted: $deleted) {
+    nodes { id kind title titles { hungarian english original } year status rating { score scale outOfTen } progress note finishedOn ratedOn times links { site url } deletedAt }
+    pageInfo { hasNextPage endCursor }
+    totalCount
+  }
+}
+
+query MediaGetEntry($id: ID!)
+@mcpTool(name: "media_get_entry", description: "One entry by its id, with every field (also when it is in the bin).") {
+  mediaEntry(id: $id) {
+    id kind title titles { hungarian english original } format year creators links { site url } status
+    rating { score scale outOfTen } note progress startedOn finishedOn ratedOn times sourceIds createdAt updatedAt deletedAt
+  }
+}
+
+mutation MediaAddEntry($input: CreateMediaEntryInput!)
+@mcpTool(name: "media_add_entry", description: "Adds something the owner watched, read or played (or wants to). Give at least one title, the kind and the status; a rating is out of 10 unless scale 5 is given. Links: only addresses you looked up, never guessed (a wrong IMDb or MyAnimeList link is worse than none). Check media_history first: the entry may be there already. userErrors explains a refused field.") {
+  createMediaEntry(input: $input) {
+    entry { id kind title status rating { outOfTen } }
+    userErrors { path code message }
+  }
+}
+
+mutation MediaUpdateEntry($input: UpdateMediaEntryInput!)
+@mcpTool(name: "media_update_entry", description: "Changes the fields given of an entry (its id from media_list_entries); a field given as null is cleared, the others stay. For example finished with a rating: { id, status: FINISHED, rating: { score: 8 }, finishedOn: \"2026-12\" }. userErrors explains a refused field.") {
+  updateMediaEntry(input: $input) {
+    entry { id kind title status rating { outOfTen } progress note }
+    userErrors { path code message }
+  }
+}
+
+mutation MediaDeleteEntry($id: ID!)
+@mcpTool(name: "media_delete_entry", description: "Moves an entry to the bin (restorable for 30 days with media_restore_entry, then removed for good).", confirm: "always") {
+  deleteMediaEntry(id: $id) {
+    entry { id title deletedAt }
+    userErrors { path code message }
+  }
+}
+
+mutation MediaRestoreEntry($id: ID!)
+@mcpTool(name: "media_restore_entry", description: "Brings an entry back from the bin (media_list_entries with deleted: true lists it).") {
+  restoreMediaEntry(id: $id) {
+    entry { id title deletedAt }
+    userErrors { path code message }
+  }
+}
+
+mutation MediaImportMyAnimeList($path: String!)
+@mcpTool(name: "media_import_myanimelist", description: "Imports a MyAnimeList list export (anime or manga list, .xml.gz as downloaded) the owner uploaded to the hub's files in the media folder (its path there, e.g. media/imports/animelist.xml.gz): adds the entries the hub lacks, leaves the others as they are. The file cannot come through the chat: the owner uploads it at {ADMIN_URL}/browse?upload=1&folder=media first (files_list finds its path).") {
+  importMyAnimeListExport(input: { path: $path }) {
+    import { source read added alreadyThere skipped problems }
+    userErrors { path code message }
+  }
+}
+
+mutation MediaImportGoodreads($path: String!)
+@mcpTool(name: "media_import_goodreads", description: "Imports a Goodreads library export (goodreads_library_export.csv) the owner uploaded to the hub's files in the media folder (its path there): adds the books the hub lacks, leaves the others as they are. The owner uploads it at {ADMIN_URL}/browse?upload=1&folder=media first.") {
+  importGoodreadsExport(input: { path: $path }) {
+    import { source read added alreadyThere skipped problems }
+    userErrors { path code message }
+  }
+}
+
+mutation MediaImportImdb($path: String!)
+@mcpTool(name: "media_import_imdb", description: "Imports an IMDb ratings export (the CSV from Your Ratings → Export) the owner uploaded to the hub's files in the media folder (its path there): adds the rated titles the hub lacks, leaves the others as they are. The owner uploads it at {ADMIN_URL}/browse?upload=1&folder=media first.") {
+  importImdbRatings(input: { path: $path }) {
+    import { source read added alreadyThere skipped problems }
+    userErrors { path code message }
+  }
+}
+
+mutation MediaImportSteam($path: String!)
+@mcpTool(name: "media_import_steam", description: "Imports the owner's Steam games from the profile's Games page saved by Chrome as one file (Save as → Webpage, Single File: .mhtml), uploaded to the hub's files in the media folder (its path there): adds the games the hub lacks (never played: WANT_TO; played: PAUSED, with the playtime). The owner uploads it at {ADMIN_URL}/browse?upload=1&folder=media first.") {
+  importSteamGamesPage(input: { path: $path }) {
+    import { source read added alreadyThere skipped problems }
+    userErrors { path code message }
+  }
+}

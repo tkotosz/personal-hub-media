@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Made up for the tests, in the shape of MyAnimeList's manga export. -->
+<myanimelist>
+	<myinfo>
+		<user_id>1</user_id>
+		<user_export_type>2</user_export_type>
+	</myinfo>
+	<manga>
+		<manga_mangadb_id>80001</manga_mangadb_id>
+		<manga_title><![CDATA[Tsuki no Shoten]]></manga_title>
+		<manga_volumes>0</manga_volumes>
+		<manga_chapters>120</manga_chapters>
+		<my_read_volumes>0</my_read_volumes>
+		<my_read_chapters>45</my_read_chapters>
+		<my_start_date>2025-02-02</my_start_date>
+		<my_finish_date>0000-00-00</my_finish_date>
+		<my_score>0</my_score>
+		<my_status>Reading</my_status>
+		<my_comments><![CDATA[]]></my_comments>
+		<my_times_read>0</my_times_read>
+	</manga>
+	<manga>
+		<manga_mangadb_id>80002</manga_mangadb_id>
+		<manga_title><![CDATA[Kumo no Ue]]></manga_title>
+		<manga_volumes>0</manga_volumes>
+		<manga_chapters>0</manga_chapters>
+		<my_read_volumes>0</my_read_volumes>
+		<my_read_chapters>0</my_read_chapters>
+		<my_start_date>0000-00-00</my_start_date>
+		<my_finish_date>0000-00-00</my_finish_date>
+		<my_score>0</my_score>
+		<my_status>Plan to Read</my_status>
+		<my_comments><![CDATA[]]></my_comments>
+		<my_times_read>0</my_times_read>
+	</manga>
+</myanimelist>

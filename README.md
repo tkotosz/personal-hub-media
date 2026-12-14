@@ -46,6 +46,20 @@ In personal-hub, `make contract-verify` checks it with the other services. To im
 locally, put it into files (the owner's upload, or `PUT /files/media/imports/<name>` with the
 service's `SERVICE_TOKEN`), then run the import mutation with its path.
 
+## Deploying
+
+`make deploy` deploys the latest commit on GitHub's `main` to the server, as activities does: it
+waits for that commit's image on Docker Hub (GitHub Actions builds `tkotosz/personal-hub-media:<commit>`
+on every push to main, and the deploy starts the build when the commit has none, as after a
+Dependabot auto-merge), creates the service's database, broker user and service token on the
+first deploy (`bin/add-service`), copies `compose.yaml` to `/opt/services/media/`, starts it on the
+platform's network and composes the gateways' schemas. It reads the server's address and the
+deploy key from personal-hub's `.env.production` (`PLATFORM_DIR`, default `../personal-hub`) and
+needs `gh` logged in. `DRY_RUN=1 bin/deploy` prints what would run on the server instead.
+
+The settings are in `/opt/services/media/.env` on the server: `DATABASE_URL`,
+`MESSAGE_BROKER_URL` and `SERVICE_TOKEN`, written by the platform's `bin/add-service`.
+
 ## Layout and tests
 
 As the Turnout skeleton (see `AGENTS.md`): `src/Domain/`, `src/Application/<UseCase>/`,

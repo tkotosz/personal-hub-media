@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Architecture;
 
 use App\Application\ListEntries\ReadModel\EntryFilter;
+use App\Application\ListEntries\ReadModel\EntryOrder;
 use App\Application\ListEntries\ReadModel\EntryPage;
+use App\Application\ListEntries\ReadModel\Folding;
 use App\Application\ListEntries\ReadModel\ListedEntries;
 use BackedEnum;
 use DateTimeImmutable;
@@ -69,6 +71,8 @@ final class Layers
                 Selector::classname(DateTimeImmutable::class),
                 // the time, from the clock the container gives
                 Selector::classname(ClockInterface::class),
+                // a list's order is a plain enum
+                Selector::classname(UnitEnum::class),
             )
             ->because('a use case takes a command and gives a domain result; it knows no way in, no adapter');
     }
@@ -86,6 +90,8 @@ final class Layers
                 Selector::classname(ListedEntries::class),
                 Selector::classname(EntryPage::class),
                 Selector::classname(EntryFilter::class),
+                Selector::classname(EntryOrder::class),
+                Selector::classname(Folding::class),
                 // the database, the events it records with a change, the request's correlation id,
                 // the daily purge
                 Selector::classname(PDO::class),

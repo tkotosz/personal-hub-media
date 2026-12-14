@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Infrastructure\InMemory;
 
 use App\Application\ListEntries\ReadModel\EntryFilter;
+use App\Application\ListEntries\ReadModel\EntryOrder;
 use App\Application\ListEntries\ReadModel\EntryPage;
+use App\Application\ListEntries\ReadModel\Folding;
 use App\Application\ListEntries\ReadModel\ListedEntries;
 use App\Domain\Entries;
 use App\Domain\Entry;
@@ -103,18 +105,44 @@ final class InMemoryEntries implements Entries, ListedEntries
         return $count;
     }
 
-    public function page(EntryFilter $filter, int $first, ?string $afterId): EntryPage
+    public function page(EntryFilter $filter, EntryOrder $order, int $first, ?string $afterId): EntryPage
     {
-        $kept = array_values(array_filter(array_reverse(array_values($this->entries)), $filter->keeps(...)));
+        $kept = array_values(array_filter($this->entries, $filter->keeps(...)));
+        usort($kept, static fn (Entry $a, Entry $b): int => self::compare($order, $a, $b));
         $total = count($kept);
         if ($afterId !== null) {
-            $kept = array_values(array_filter(
-                $kept,
-                static fn (Entry $entry): bool => strcmp($entry->id, $afterId) < 0,
-            ));
+            $ids = array_map(static fn (Entry $entry): string => $entry->id, $kept);
+            $at = array_search($afterId, $ids, true);
+            $kept = $at === false ? [] : array_slice($kept, $at + 1);
         }
 
         return new EntryPage(array_slice($kept, 0, $first), count($kept) > $first, $total);
+    }
+
+    /** Which of two entries comes first in the order (what PostgresEntries' ORDER BY does). */
+    private static function compare(EntryOrder $order, Entry $a, Entry $b): int
+    {
+        $newestFirst = strcmp($b->id, $a->id);
+
+        return match ($order) {
+            EntryOrder::Added => $newestFirst,
+            EntryOrder::Title => [Folding::fold($a->details->titles->shown()), $a->id]
+                <=> [Folding::fold($b->details->titles->shown()), $b->id],
+            EntryOrder::Rating => self::outOfTen($b) <=> self::outOfTen($a) ?: $newestFirst,
+            EntryOrder::Finished => strcmp(self::finished($b), self::finished($a)) ?: $newestFirst,
+        };
+    }
+
+    /** the rating out of 10, -1 when unrated (sorts last) */
+    private static function outOfTen(Entry $entry): float
+    {
+        return $entry->details->rating?->outOfTen() ?? -1.0;
+    }
+
+    /** the day finished, else the day rated, else nothing (sorts last) */
+    private static function finished(Entry $entry): string
+    {
+        return ($entry->details->finishedOn ?? $entry->details->ratedOn)?->asString() ?? '';
     }
 
     public function all(EntryFilter $filter): array

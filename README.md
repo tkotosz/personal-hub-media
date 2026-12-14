@@ -2,9 +2,9 @@
 
 A [personal-hub](https://github.com/tkotosz/personal-hub) app built with the
 [Turnout](https://turnout.readthedocs.io/) framework: what the owner watched, read and played
-(movies, series, anime, manga, books, games), and what they want to. In the first round it is
-used through Claude (the MCP connector), which reads the history to recommend what to watch,
-read or play next; screens come later.
+(movies, series, anime, manga, books, games), and what they want to. Claude (the MCP connector)
+reads the history to recommend what to watch, read or play next; the admin app's Media screen
+lists, edits and imports entries.
 
 - **An entry:** kind; Hungarian, English and original titles (at least one); format, year,
   creators; links (`imdb`, `myanimelist`, `goodreads`, `steam`, any site); status (finished, in
@@ -17,8 +17,9 @@ read or play next; screens come later.
   (CSV), IMDb's ratings (CSV), and the Steam profile's Games page saved as one file (MHTML;
   Steam has no export). An import adds only what the hub lacks (by source id: deleted entries
   count), so it can run again; it never changes an entry it has.
-- **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): `mediaEntries` (paged,
-  filtered by kinds, statuses, least rating out of 10, or the bin), `mediaEntry`, `mediaHistory`
+- **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): `mediaEntries` (paged;
+  newest added first, or by title, rating or latest finished; filtered by kinds, statuses, least
+  rating out of 10, words in the titles or creators with case and accents ignored, or the bin), `mediaEntry`, `mediaHistory`
   (everything as plain text, one line per entry: what Claude reads), create, update (only the
   fields given), delete (to the bin for 30 days, then purged by the worker), restore, and one
   import mutation per source. **Tools for Claude** in `mcp-tools/admin.graphql`.

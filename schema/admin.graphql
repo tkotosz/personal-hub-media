@@ -23,6 +23,18 @@ enum MediaStatus {
   WANT_TO
 }
 
+"How a list of entries is ordered; entries ranked the same go newest added first (for TITLE, oldest first)."
+enum MediaEntryOrder {
+  "Newest added first."
+  ADDED
+  "By the title shown, A to Z, whatever its case and accents."
+  TITLE
+  "Highest rating out of 10 first; unrated ones last."
+  RATING
+  "Latest finished first (the day rated when there is no finish day); the ones with neither last."
+  FINISHED
+}
+
 "An entry's titles: any may be missing, not all."
 type MediaTitles {
   hungarian: String
@@ -181,13 +193,16 @@ input ImportMediaExportInput {
 }
 
 type Query {
-  "Entries, newest added first; filtered by kinds, statuses and the least rating out of 10 (then only rated ones)."
+  "Entries in the order asked (newest added first by default); filtered by kinds, statuses, the least rating out of 10 (then only rated ones) and words."
   mediaEntries(
     first: Int = 20
     after: String
+    order: MediaEntryOrder = ADDED
     kinds: [MediaKind!]
     statuses: [MediaStatus!]
     minOutOfTen: Float
+    "Only entries with every word in their titles or creators (case and accents ignored)."
+    text: String
     "Only the entries in the bin."
     deleted: Boolean = false
   ): MediaEntryConnection!

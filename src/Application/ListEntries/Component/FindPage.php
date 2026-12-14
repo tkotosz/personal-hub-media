@@ -17,6 +17,6 @@ final readonly class FindPage
 
     public function __invoke(EntriesQuery $query): EntryPage
     {
-        return $this->entries->page($query->filter, $query->first, $query->after);
+        return $this->entries->page($query->filter, $query->order, $query->first, $query->after);
     }
 }

@@ -85,7 +85,10 @@ final class AdminSubgraph
     {
         $first = max(1, min(100, Connection::first(is_int($args['first'] ?? null) ? $args['first'] : null)));
         $after = Connection::decodeCursor(is_string($args['after'] ?? null) ? $args['after'] : null);
-        $page = $this->pipelines->run(ListEntries::class, new EntriesQuery(Arguments::filter($args), $first, $after));
+        $page = $this->pipelines->run(
+            ListEntries::class,
+            new EntriesQuery(Arguments::filter($args), Arguments::order($args), $first, $after),
+        );
         if ($page instanceof BrokenPipe) {
             throw new RuntimeException('The entries could not be read', 0, $page->exception);
         }

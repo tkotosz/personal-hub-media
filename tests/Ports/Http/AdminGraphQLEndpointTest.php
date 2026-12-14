@@ -14,6 +14,7 @@ use App\Application\ImportExport\ImportExport;
 use App\Application\ListEntries\Data\EntriesQuery;
 use App\Application\ListEntries\ListEntries;
 use App\Application\ListEntries\ReadModel\EntryFilter;
+use App\Application\ListEntries\ReadModel\EntryOrder;
 use App\Application\ListEntries\ReadModel\EntryPage;
 use App\Application\ReadHistory\Data\History;
 use App\Application\ReadHistory\ReadHistory;
@@ -131,12 +132,17 @@ final class AdminGraphQLEndpointTest extends TestCase
         $list = StandIn::giving(new EntryPage([self::entry()], true, 7));
 
         $answer = self::send(self::query(
-            '{ mediaEntries(first: 1, kinds: [BOOK], statuses: [FINISHED, WANT_TO], minOutOfTen: 8) '
+            '{ mediaEntries(first: 1, order: RATING, text: " glass ", kinds: [BOOK], '
+            . 'statuses: [FINISHED, WANT_TO], minOutOfTen: 8) '
             . '{ nodes { title } pageInfo { hasNextPage endCursor } totalCount } }',
         ), [ListEntries::class => $list]);
 
         self::assertEquals(
-            new EntriesQuery(new EntryFilter([Kind::Book], [Status::Finished, Status::WantTo], 8.0), 1),
+            new EntriesQuery(
+                new EntryFilter([Kind::Book], [Status::Finished, Status::WantTo], 8.0, text: 'glass'),
+                EntryOrder::Rating,
+                1,
+            ),
             $list->received(),
         );
         self::assertSame(['data' => ['mediaEntries' => [

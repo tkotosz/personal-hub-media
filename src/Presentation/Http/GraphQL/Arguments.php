@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Presentation\Http\GraphQL;
 
 use App\Application\ListEntries\ReadModel\EntryFilter;
+use App\Application\ListEntries\ReadModel\EntryOrder;
 use App\Domain\EntryFields;
 use App\Domain\Kind;
 use App\Domain\Status;
@@ -61,7 +62,19 @@ final readonly class Arguments
                 ? (float) $args['minOutOfTen']
                 : null,
             ($args['deleted'] ?? false) === true,
+            is_string($args['text'] ?? null) && trim($args['text']) !== '' ? trim($args['text']) : null,
         );
+    }
+
+    /** @param array<string, mixed> $args */
+    public static function order(array $args): EntryOrder
+    {
+        return match (self::string($args, 'order')) {
+            'TITLE' => EntryOrder::Title,
+            'RATING' => EntryOrder::Rating,
+            'FINISHED' => EntryOrder::Finished,
+            default => EntryOrder::Added,
+        };
     }
 
     /** @param array<string, mixed> $input */

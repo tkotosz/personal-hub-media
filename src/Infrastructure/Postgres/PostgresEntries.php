@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Infrastructure\Postgres;
 
 use App\Application\ListEntries\ReadModel\EntryFilter;
+use App\Application\ListEntries\ReadModel\EntryOrder;
 use App\Application\ListEntries\ReadModel\EntryPage;
+use App\Application\ListEntries\ReadModel\Folding;
 use App\Application\ListEntries\ReadModel\ListedEntries;
 use App\Domain\Entries;
 use App\Domain\Entry;
@@ -55,6 +57,14 @@ final readonly class PostgresEntries implements Entries, ListedEntries, Purger
 
     /** the title shown, for ordering by it */
     private const string SHOWN = 'lower(COALESCE(e.hungarian_title, e.english_title, e.original_title))';
+
+    /** the title shown with its accents folded (`Folding`), for the title order */
+    private const string FOLDED_SHOWN = 'translate(' . self::SHOWN
+        . ", '" . Folding::FROM . "', '" . Folding::TO . "')";
+
+    /** where a list's text is looked for: every title and the creators */
+    private const string SEARCHED = "concat_ws(' ', e.hungarian_title, e.english_title, e.original_title, "
+        . "(SELECT string_agg(c, ' ') FROM jsonb_array_elements_text(e.creators) c))";
 
     /** a page announced to the search service at a time, while reindexing */
     private const int REINDEX_PAGE = 500;
@@ -216,17 +226,22 @@ final readonly class PostgresEntries implements Entries, ListedEntries, Purger
         });
     }
 
-    public function page(EntryFilter $filter, int $first, ?string $afterId): EntryPage
+    public function page(EntryFilter $filter, EntryOrder $order, int $first, ?string $afterId): EntryPage
     {
         [$where, $parameters] = self::where($filter);
+        [$key, $direction] = self::sortKey($order);
+        // after the cursor's entry: past its sort key, then its id, in the order's direction
+        $after = $afterId !== null && self::isUuid($afterId)
+            ? " AND ($key, e.id) " . ($direction === 'ASC' ? '>' : '<')
+                . " (SELECT $key, e.id FROM entries e WHERE e.id = CAST(? AS uuid))"
+            : '';
 
-        return $this->read(function () use ($where, $parameters, $first, $afterId): EntryPage {
-            $after = $afterId !== null && self::isUuid($afterId) ? ' AND e.id < CAST(? AS uuid)' : '';
-            $rows = $this->query(
-                'SELECT ' . self::COLUMNS . " FROM entries e WHERE $where$after ORDER BY e.id DESC LIMIT "
-                . ($first + 1),
-                $after === '' ? $parameters : [...$parameters, $afterId],
-            )->fetchAll(PDO::FETCH_ASSOC);
+        $sql = 'SELECT ' . self::COLUMNS . " FROM entries e WHERE $where$after "
+            . "ORDER BY $key $direction, e.id $direction LIMIT " . ($first + 1);
+
+        return $this->read(function () use ($sql, $where, $parameters, $after, $afterId, $first): EntryPage {
+            $rows = $this->query($sql, $after === '' ? $parameters : [...$parameters, $afterId])
+                ->fetchAll(PDO::FETCH_ASSOC);
             $entries = array_values(array_map(
                 static fn (mixed $row): Entry => self::entry(is_array($row) ? $row : []),
                 $rows,
@@ -272,6 +287,21 @@ final readonly class PostgresEntries implements Entries, ListedEntries, Purger
     }
 
     /**
+     * What the order sorts by, and which way (ties go by the id, the same way).
+     *
+     * @return array{string, 'ASC'|'DESC'}
+     */
+    private static function sortKey(EntryOrder $order): array
+    {
+        return match ($order) {
+            EntryOrder::Added => ['e.id', 'DESC'],
+            EntryOrder::Title => [self::FOLDED_SHOWN, 'ASC'],
+            EntryOrder::Rating => ['COALESCE(e.rating_score * 10.0 / e.rating_scale, -1)', 'DESC'],
+            EntryOrder::Finished => ["COALESCE(e.finished_on, e.rated_on, '')", 'DESC'],
+        };
+    }
+
+    /**
      * The filter as a WHERE clause and its parameters.
      *
      * @return array{string, list<string|float>}
@@ -297,6 +327,10 @@ final readonly class PostgresEntries implements Entries, ListedEntries, Purger
         if ($filter->minOutOfTen !== null) {
             $where[] = 'e.rating_score IS NOT NULL AND e.rating_score * 10.0 / e.rating_scale >= CAST(? AS numeric)';
             $parameters[] = $filter->minOutOfTen;
+        }
+        foreach ($filter->words() as $word) {
+            $where[] = 'translate(lower(' . self::SEARCHED . '), ?, ?) LIKE ?';
+            $parameters = [...$parameters, Folding::FROM, Folding::TO, '%' . addcslashes($word, '%_\\') . '%'];
         }
 
         return [implode(' AND ', $where), $parameters];

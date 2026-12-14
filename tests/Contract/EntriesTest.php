@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Contract;
 
 use App\Application\ListEntries\ReadModel\EntryFilter;
+use App\Application\ListEntries\ReadModel\EntryOrder;
 use App\Application\ListEntries\ReadModel\ListedEntries;
 use App\Domain\Entries;
 use App\Domain\Entry;
@@ -112,16 +113,16 @@ final class EntriesTest extends TestCase
         self::assertNotNull($entries->delete($entry->id, $at));
         self::assertNull($entries->delete($entry->id, $at), 'in the bin already');
         self::assertNull($entries->update($entry->id, $entry->details, $at), 'in the bin');
-        self::assertSame(0, $entries->page(new EntryFilter(), 10, null)->totalCount);
+        self::assertSame(0, $entries->page(new EntryFilter(), EntryOrder::Added, 10, null)->totalCount);
         self::assertSame([$entry->id], array_map(
             static fn (Entry $e): string => $e->id,
-            $entries->page(new EntryFilter(deleted: true), 10, null)->entries,
+            $entries->page(new EntryFilter(deleted: true), EntryOrder::Added, 10, null)->entries,
         ));
         self::assertNotNull($entries->get($entry->id)?->deletedAt);
 
         self::assertNotNull($entries->restore($entry->id, $at));
         self::assertNull($entries->restore($entry->id, $at), 'not in the bin');
-        self::assertSame(1, $entries->page(new EntryFilter(), 10, null)->totalCount);
+        self::assertSame(1, $entries->page(new EntryFilter(), EntryOrder::Added, 10, null)->totalCount);
     }
 
     /** @param Closure(): (Entries&ListedEntries) $adapter */
@@ -134,17 +135,17 @@ final class EntriesTest extends TestCase
         $paper = self::add($entries, 'movie', 'paper Rivers', 'finished', 6, at: '2026-12-13T20:00:00.003Z');
         $glass = self::add($entries, 'book', 'Glass Orchards', 'finished', 5, 5, at: '2026-12-13T20:00:00.004Z');
 
-        $page = $entries->page(new EntryFilter(), 3, null);
+        $page = $entries->page(new EntryFilter(), EntryOrder::Added, 3, null);
         self::assertSame([$glass->id, $paper->id, $hoshi->id], self::ids($page->entries));
         self::assertTrue($page->hasNextPage);
         self::assertSame(4, $page->totalCount);
-        $rest = $entries->page(new EntryFilter(), 3, $hoshi->id);
+        $rest = $entries->page(new EntryFilter(), EntryOrder::Added, 3, $hoshi->id);
         self::assertSame([$salt->id], self::ids($rest->entries));
         self::assertFalse($rest->hasNextPage);
 
-        $movies = $entries->page(new EntryFilter([Kind::Movie]), 10, null);
+        $movies = $entries->page(new EntryFilter([Kind::Movie]), EntryOrder::Added, 10, null);
         self::assertSame([$paper->id, $salt->id], self::ids($movies->entries));
-        $dropped = $entries->page(new EntryFilter([], [Status::Dropped]), 10, null);
+        $dropped = $entries->page(new EntryFilter([], [Status::Dropped]), EntryOrder::Added, 10, null);
         self::assertSame([$hoshi->id], self::ids($dropped->entries));
         self::assertSame(
             [$glass->id, $salt->id],
@@ -155,6 +156,98 @@ final class EntriesTest extends TestCase
             [$hoshi->id, $glass->id, $paper->id, $salt->id],
             self::ids($entries->all(new EntryFilter())),
             'by kind, then by title, whatever its case',
+        );
+    }
+
+    /** @param Closure(): (Entries&ListedEntries) $adapter */
+    #[DataProvider('adapters')]
+    public function testListsAreOrderedAndPagedAcrossEntriesRankedTheSame(Closure $adapter): void
+    {
+        $entries = $adapter();
+        $first = self::entry($entries, new EntryFields(
+            kind: 'movie',
+            originalTitle: 'Salt and Signals',
+            status: 'finished',
+            ratingScore: 8,
+            finishedOn: '2025-03',
+        ), '2026-12-13T20:00:00.001Z');
+        $second = self::entry($entries, new EntryFields(
+            kind: 'book',
+            originalTitle: 'glass Orchards',
+            status: 'finished',
+            ratingScore: 4,
+            ratingScale: 5,
+            ratedOn: '2025-03',
+        ), '2026-12-13T20:00:00.002Z');
+        $third = self::entry($entries, new EntryFields(
+            kind: 'anime',
+            originalTitle: 'Hoshi no Umi',
+            status: 'dropped',
+        ), '2026-12-13T20:00:00.003Z');
+        $fourth = self::entry($entries, new EntryFields(
+            kind: 'movie',
+            originalTitle: 'Ámber Line',
+            status: 'finished',
+            ratingScore: 9,
+            finishedOn: '2026-01-05',
+        ), '2026-12-13T20:00:00.004Z');
+
+        $orders = [
+            'added' => [EntryOrder::Added, [$fourth, $third, $second, $first]],
+            'title, whatever its case and accents' => [EntryOrder::Title, [$fourth, $second, $third, $first]],
+            'rating out of 10, ties newest added first, unrated last' => [
+                EntryOrder::Rating,
+                [$fourth, $second, $first, $third],
+            ],
+            'finished or rated, ties newest added first, neither last' => [
+                EntryOrder::Finished,
+                [$fourth, $second, $first, $third],
+            ],
+        ];
+        foreach ($orders as $name => [$order, $expected]) {
+            $pages = [];
+            $after = null;
+            do {
+                $page = $entries->page(new EntryFilter(), $order, 1, $after);
+                self::assertSame(4, $page->totalCount, $name);
+                $pages = [...$pages, ...$page->entries];
+                $after = $page->entries === [] ? null : $page->entries[0]->id;
+            } while ($page->hasNextPage);
+            self::assertSame(self::ids($expected), self::ids($pages), $name . ', one at a time');
+        }
+    }
+
+    /** @param Closure(): (Entries&ListedEntries) $adapter */
+    #[DataProvider('adapters')]
+    public function testTextFindsEveryWordInTitlesAndCreatorsWhateverTheCaseAndAccents(Closure $adapter): void
+    {
+        $entries = $adapter();
+        $tide = self::entry($entries, new EntryFields(
+            kind: 'book',
+            hungarianTitle: 'Őszi Árapály',
+            originalTitle: 'Autumn Tide',
+            creators: ['Réka Fenyő'],
+            status: 'finished',
+        ), '2026-12-13T20:00:00.001Z');
+        $orchards = self::entry($entries, new EntryFields(
+            kind: 'book',
+            originalTitle: 'Glass Orchards',
+            creators: ['Mira Holt'],
+            status: 'want_to',
+        ), '2026-12-13T20:00:00.002Z');
+
+        $found = static fn (string $text): array
+            => self::ids($entries->page(new EntryFilter(text: $text), EntryOrder::Added, 10, null)->entries);
+        self::assertSame([$tide->id], $found('oszi arapaly'), 'accents ignored');
+        self::assertSame([$tide->id], $found('ÁRAPÁLY'), 'case ignored');
+        self::assertSame([$tide->id], $found('tide fenyo'), 'words from the original title and the creators');
+        self::assertSame([$orchards->id], $found('  holt  '), 'spaces around words');
+        self::assertSame([], $found('tide holt'), 'every word');
+        self::assertSame([], $found('100%'), 'a percent sign is a letter');
+        self::assertSame(
+            [$tide->id],
+            self::ids($entries->all(new EntryFilter(text: 'autumn'))),
+            'the history filters too',
         );
     }
 
@@ -201,6 +294,11 @@ final class EntriesTest extends TestCase
             ratingScore: $score,
             ratingScale: $scale,
         )), [], new DateTimeImmutable($at));
+    }
+
+    private static function entry(Entries $entries, EntryFields $fields, string $at): Entry
+    {
+        return $entries->add(self::details($fields), [], new DateTimeImmutable($at));
     }
 
     private static function details(EntryFields $fields): EntryDetails

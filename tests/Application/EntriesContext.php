@@ -10,6 +10,7 @@ use App\Application\ChangeEntry\ChangeEntry;
 use App\Application\ChangeEntry\Data\EntryChange;
 use App\Application\DeleteEntry\DeleteEntry;
 use App\Application\ListEntries\ReadModel\EntryFilter;
+use App\Application\ListEntries\ReadModel\EntryOrder;
 use App\Application\Shared\EntryId;
 use App\Domain\Entry;
 use App\Domain\EntryFields;
@@ -110,7 +111,7 @@ final class EntriesContext implements Context
     #[Then('/^nothing is kept$/')]
     public function nothingIsKept(): void
     {
-        Assert::same($this->entries->page(new EntryFilter(), 100, null)->totalCount, 0);
+        Assert::same($this->entries->page(new EntryFilter(), EntryOrder::Added, 100, null)->totalCount, 0);
         Assert::same($this->entries->announced, []);
     }
 

@@ -6,7 +6,7 @@ namespace App\Application\ListEntries\ReadModel;
 
 use App\Domain\Entry;
 
-/** A page of entries, newest added first: the entries, whether more follow, how many match in all. */
+/** A page of entries, in the order asked: the entries, whether more follow, how many match in all. */
 final readonly class EntryPage
 {
     /** @param list<Entry> $entries */

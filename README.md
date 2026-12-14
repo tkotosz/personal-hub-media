@@ -46,14 +46,6 @@ In personal-hub, `make contract-verify` checks it with the other services. To im
 locally, put it into files (the owner's upload, or `PUT /files/media/imports/<name>` with the
 service's `SERVICE_TOKEN`), then run the import mutation with its path.
 
-## Dependencies not released yet
-
-`tkotosz/cloudevents-outbox` comes from its `turnout` branch through a Composer VCS repository
-(`composer.json`, `repositories`) until it is on Packagist: the PDO outbox, relay and
-deduplication, the AMQP publisher and consumer. Composer runs on the host (it needs git), with
-`--ignore-platform-req=ext-amqp --ignore-platform-req=ext-opentelemetry
---ignore-platform-req=ext-pdo_pgsql`.
-
 ## Layout and tests
 
 As the Turnout skeleton (see `AGENTS.md`): `src/Domain/`, `src/Application/<UseCase>/`,

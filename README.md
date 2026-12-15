@@ -19,7 +19,8 @@ lists, edits and imports entries.
   count), so it can run again; it never changes an entry it has.
 - **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): `mediaEntries` (paged;
   newest added first, or by title, rating or latest finished; filtered by kinds, statuses, least
-  rating out of 10, words in the titles or creators with case and accents ignored, or the bin), `mediaEntry`, `mediaHistory`
+  rating out of 10, words in the titles or creators with case and accents ignored, finished on or
+after a day, or the bin), `mediaEntry`, `mediaHistory`
   (everything as plain text, one line per entry: what Claude reads), create, update (only the
   fields given), delete (to the bin for 30 days, then purged by the worker), restore, and one
   import mutation per source. **Tools for Claude** in `mcp-tools/admin.graphql`.

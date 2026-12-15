@@ -12,6 +12,7 @@ use App\Domain\Entry;
 use App\Domain\EntryDetails;
 use App\Domain\EntryFields;
 use App\Domain\Kind;
+use App\Domain\PartialDate;
 use App\Domain\Status;
 use App\Infrastructure\InMemory\InMemoryEntries;
 use App\Infrastructure\Postgres\Connection;
@@ -249,6 +250,48 @@ final class EntriesTest extends TestCase
             self::ids($entries->all(new EntryFilter(text: 'autumn'))),
             'the history filters too',
         );
+    }
+
+    /** @param Closure(): (Entries&ListedEntries) $adapter */
+    #[DataProvider('adapters')]
+    public function testFinishedFromKeepsWhatWasFinishedSinceTheDayAPartialDateFromItsFirstDay(Closure $adapter): void
+    {
+        $entries = $adapter();
+        $finished = static fn (string $title, ?string $on, string $at): Entry => self::entry(
+            $entries,
+            new EntryFields(kind: 'movie', originalTitle: $title, status: 'finished', finishedOn: $on),
+            $at,
+        );
+        $day = $finished('Salt and Signals', '2026-03-14', '2026-12-13T20:00:00.001Z');
+        $month = $finished('Paper Rivers', '2026-01', '2026-12-13T20:00:00.002Z');
+        $year = $finished('Copper Bells', '2026', '2026-12-13T20:00:00.003Z');
+        $finished('Glass Orchards', '2025-12-31', '2026-12-13T20:00:00.004Z');
+        $finished('Lanterns', null, '2026-12-13T20:00:00.005Z');
+        self::entry($entries, new EntryFields(
+            kind: 'movie',
+            originalTitle: 'Hoshi no Umi',
+            status: 'finished',
+            ratingScore: 8,
+            ratedOn: '2026-05-01',
+        ), '2026-12-13T20:00:00.006Z');
+
+        $from = static function (string $day, ?Kind $kind = null) use ($entries): array {
+            $date = PartialDate::day($day) ?? throw new LogicException("not a day: $day");
+            $page = $entries->page(
+                new EntryFilter($kind === null ? [] : [$kind])->finishedFrom($date),
+                EntryOrder::Added,
+                1,
+                null,
+            );
+
+            return [$page->totalCount, self::ids($page->entries)];
+        };
+        self::assertSame([3, [$year->id]], $from('2026-01-01'), 'a year and a month from their first day');
+        self::assertSame([1, [$day->id]], $from('2026-01-02'), 'past the first day of the month and the year');
+        self::assertSame([1, [$day->id]], $from('2026-03-14'), 'on the day');
+        self::assertSame([0, []], $from('2026-03-15'), 'none since');
+        self::assertSame([0, []], $from('2020-01-01', Kind::Book), 'with the other filters');
+        self::assertSame(4, $from('2020-01-01')[0], 'no finish date (only rated, or none), not kept');
     }
 
     /** @param Closure(): (Entries&ListedEntries) $adapter */

@@ -6,9 +6,9 @@ query MediaHistory($kinds: [MediaKind!], $statuses: [MediaStatus!], $minOutOfTen
   mediaHistory(kinds: $kinds, statuses: $statuses, minOutOfTen: $minOutOfTen)
 }
 
-query MediaListEntries($first: Int = 50, $after: String, $order: MediaEntryOrder = ADDED, $text: String, $kinds: [MediaKind!], $statuses: [MediaStatus!], $minOutOfTen: Float, $deleted: Boolean = false)
-@mcpTool(name: "media_list_entries", description: "Lists entries with their ids and every field, newest added first unless another order is asked (TITLE, RATING, FINISHED); at most 100 a page; page with `after` = the previous page's endCursor. text keeps the entries with every word in their titles or creators (case and accents ignored): the way to find an entry's id before changing it. For reading the whole history use media_history. deleted: true lists the bin.") {
-  mediaEntries(first: $first, after: $after, order: $order, text: $text, kinds: $kinds, statuses: $statuses, minOutOfTen: $minOutOfTen, deleted: $deleted) {
+query MediaListEntries($first: Int = 50, $after: String, $order: MediaEntryOrder = ADDED, $text: String, $kinds: [MediaKind!], $statuses: [MediaStatus!], $minOutOfTen: Float, $finishedFrom: String, $deleted: Boolean = false)
+@mcpTool(name: "media_list_entries", description: "Lists entries with their ids and every field, newest added first unless another order is asked (TITLE, RATING, FINISHED); at most 100 a page; page with `after` = the previous page's endCursor. text keeps the entries with every word in their titles or creators (case and accents ignored): the way to find an entry's id before changing it. finishedFrom (YYYY-MM-DD) keeps the entries finished on or after that day; totalCount counts them (with first: 1, a count of what was finished since then). For reading the whole history use media_history. deleted: true lists the bin.") {
+  mediaEntries(first: $first, after: $after, order: $order, text: $text, kinds: $kinds, statuses: $statuses, minOutOfTen: $minOutOfTen, finishedFrom: $finishedFrom, deleted: $deleted) {
     nodes { id kind title titles { hungarian english original } year status rating { score scale outOfTen } progress note finishedOn ratedOn times links { site url } deletedAt }
     pageInfo { hasNextPage endCursor }
     totalCount

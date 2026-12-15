@@ -36,9 +36,23 @@ final readonly class PartialDate
         return new self($text);
     }
 
+    /** The date when the text is a whole day (`2024-03-15`), else null. */
+    #[NoThrow]
+    public static function day(string $text): ?self
+    {
+        return strlen($text) === 10 ? self::from($text) : null;
+    }
+
     #[NoThrow]
     public function asString(): string
     {
         return $this->date;
+    }
+
+    /** The first day it can mean, `YYYY-MM-DD`: a year as its January 1st, a month as its 1st. */
+    #[NoThrow]
+    public function firstDay(): string
+    {
+        return str_pad($this->date, 10, '-01-01');
     }
 }

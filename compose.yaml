@@ -6,6 +6,10 @@ x-logging: &logging
   driver: json-file
   options: { max-size: 10m, max-file: "3" }
 
+# The runs where something broke, kept to replay (README "Failed runs"): every container of the
+# service writes them to the same volume, which lasts across deploys.
+x-traces: &traces media-traces:/app/var/traces
+
 x-environment: &environment
   APP_ENV: prod
   SERVICE_NAME: media
@@ -34,6 +38,7 @@ services:
     healthcheck: { disable: true }
     # Scratch space in memory (personal-hub contract: temporary files).
     tmpfs: [/tmp]
+    volumes: [*traces]
     logging: *logging
 
   media:
@@ -56,9 +61,12 @@ services:
       personal-hub.events.publishes: media.entry.*, media.searchDocument.*, media.searchReindex.completed
       personal-hub.events.consumes: search.reindex.requested
       personal-hub.description: What the owner watched, read and played
+      # Its volumes besides media-cache (personal-hub contract: temporary files).
+      personal-hub.writable-volumes: media-traces
     depends_on:
       media-migrate: { condition: service_completed_successfully }
     tmpfs: [/tmp]
+    volumes: [*traces]
     logging: *logging
 
   # Sends outbox events to the broker, consumes the events it listens to, runs scheduled jobs.
@@ -74,6 +82,7 @@ services:
     depends_on:
       media-migrate: { condition: service_completed_successfully }
     tmpfs: [/tmp]
+    volumes: [*traces]
     logging: *logging
 
   # One-off: tests and static analysis against the mounted source (make test / make lint).
@@ -89,6 +98,9 @@ services:
     volumes:
       - .:/app
     logging: *logging
+
+volumes:
+  media-traces:
 
 networks:
   default:

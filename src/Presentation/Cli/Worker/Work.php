@@ -8,6 +8,7 @@ use AMQPChannel;
 use App\Presentation\Events\HandleEvent;
 use App\Presentation\Events\Subscriptions;
 use Generator;
+use OpenTelemetry\Context\Context;
 use PDO;
 use PersonalHub\Sdk\Purge\PurgeRunner;
 use Psr\Clock\ClockInterface;
@@ -86,8 +87,13 @@ final readonly class Work
         }
     }
 
+    /**
+     * The daily purge on the root context, as a round is: its spans (the purge's queries) start a
+     * trace of their own, and its log lines name no trace.
+     */
     private function purge(): void
     {
+        $scope = Context::getRoot()->activate();
         try {
             $this->purges->run();
         } catch (Throwable $exception) {
@@ -95,11 +101,31 @@ final readonly class Work
                 'The purge failed: {message}',
                 ['message' => $exception->getMessage(), 'exception' => $exception],
             );
+        } finally {
+            $scope->detach();
+        }
+    }
+
+    /**
+     * A round on the root context: its spans (the outbox's queries, an event's consumer span) start
+     * traces of their own, and its log lines name no trace. The worker's run has a span too (the
+     * container's Observer), open as long as the worker runs: a round inside it would make the
+     * worker's whole life one trace.
+     *
+     * @return array{int, int}|null how many events it sent, and handled; null when the round failed
+     */
+    private function round(OutboxRelay $relay, AmqpConsumer $consumer): ?array
+    {
+        $scope = Context::getRoot()->activate();
+        try {
+            return $this->sendAndHandle($relay, $consumer);
+        } finally {
+            $scope->detach();
         }
     }
 
     /** @return array{int, int}|null how many events it sent, and handled; null when the round failed */
-    private function round(OutboxRelay $relay, AmqpConsumer $consumer): ?array
+    private function sendAndHandle(OutboxRelay $relay, AmqpConsumer $consumer): ?array
     {
         $sent = 0;
         $handled = 0;

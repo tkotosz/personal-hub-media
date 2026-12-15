@@ -29,9 +29,36 @@ after a day, or the bin), `mediaEntry`, `mediaHistory`
   search service (`media.searchDocument.updated` / `.deleted`); it answers the search service's
   `search.reindex.requested` by sending every entry again (at most 200 events a second).
 - `GET /health`, `GET /metrics` (`media_outbox_pending`, `media_entries_total`); JSON logs,
-  traces, migrations in the `-migrate` container, as personal-hub's service contract asks.
+  traces, migrations in the `-migrate` container, as personal-hub's service contract asks; the
+  failed runs kept to replay and a span for every Turnout run and stage (see below).
 
 Plan and decisions: `personal-platform-project/plans/media-plan.md` (outside this repository).
+
+## Failed runs
+
+A run where a step threw (a request, a command, a use case run from a resolver or the event
+handler) is kept as a file in `var/traces/`, on the volume `media-traces` (`compose.yaml`;
+it lasts across deploys, in `/opt/services/media` on the server too). Only the failed runs,
+without values (requests and data may be personal): what ran, on which rail, how long, and what
+threw where. At most 200 a pipeline, the oldest removed first. The tests keep none. Every run and
+stage is also a span in the traces (`tkotosz/turnout-opentelemetry`), inside the request's or the
+event's span.
+
+The log line of a step that threw names its run (`runId` beside `traceId`);
+so does its span in the monitoring (`turnout.run_id`). The run's file is
+`var/traces/<pipeline>/<runId>.json`, its pipeline's document in `var/traces/_pipelines/`.
+
+To replay one, copy the pipeline's folder and `_pipelines/` from the server (personal-hub's
+`bin/run-fetch <service> <run id>` copies them into its `var/runs/<service>/`), then, here, on
+the host:
+
+```sh
+vendor/bin/turnout view --traces ../personal-hub/var/runs/media   # on boards, in the browser
+vendor/bin/turnout run <run id> --traces ../personal-hub/var/runs/media   # as text
+```
+
+Locally (`make up`) the runs stay in the local volume: `docker compose --env-file .env.docker exec
+media vendor/bin/turnout runs --failed`.
 
 ## Running it
 

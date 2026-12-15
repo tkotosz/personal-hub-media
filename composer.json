@@ -3,6 +3,12 @@
     "description": "A personal-hub service built with Turnout: the template new services are made from",
     "type": "project",
     "license": "MIT",
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/tkotosz/turnout-opentelemetry"
+        }
+    ],
     "require": {
         "php": ">=8.4",
         "ext-amqp": "*",
@@ -21,7 +27,8 @@
         "tkotosz/graphql-federation": "^0.1",
         "tkotosz/personal-hub-flysystem": "^0.1.0",
         "tkotosz/personal-hub-sdk": "^0.1",
-        "tkotosz/turnout": "^0.3"
+        "tkotosz/turnout": "^0.6",
+        "tkotosz/turnout-opentelemetry": "^0.1"
     },
     "require-dev": {
         "behat/behat": "^4.1",
@@ -37,7 +44,7 @@
         "squizlabs/php_codesniffer": "^4.0",
         "thecodingmachine/phpstan-safe-rule": "^1.5",
         "tkotosz/turnout-phpstan": "^0.4",
-        "tkotosz/turnout-viewer": "^0.1",
+        "tkotosz/turnout-viewer": "^0.3",
         "webmozart/assert": "^2.0"
     },
     "autoload": {

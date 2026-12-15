@@ -7,6 +7,7 @@ use App\Tests\Application\ChangeEntryContext;
 use App\Tests\Application\DeleteEntryContext;
 use App\Tests\Application\EntriesContext;
 use App\Tests\Application\ImportExportContext;
+use App\Tests\Application\ListEntriesContext;
 use App\Tests\Application\ReadHistoryContext;
 use App\Tests\Application\ReindexSearchContext;
 use App\Tests\TestContainer;
@@ -31,6 +32,7 @@ return new Config()->withProfile(
             ChangeEntryContext::class,
             DeleteEntryContext::class,
             ImportExportContext::class,
+            ListEntriesContext::class,
             ReadHistoryContext::class,
             ReindexSearchContext::class,
         ),

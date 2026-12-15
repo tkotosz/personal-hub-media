@@ -12,6 +12,7 @@ use App\Application\ImportExport\Data\ExportToImport;
 use App\Application\ImportExport\Data\ImportResult;
 use App\Application\ImportExport\ImportExport;
 use App\Application\ListEntries\Data\EntriesQuery;
+use App\Application\ListEntries\Error\InvalidFilter;
 use App\Application\ListEntries\ListEntries;
 use App\Application\ListEntries\ReadModel\EntryFilter;
 use App\Application\ListEntries\ReadModel\EntryOrder;
@@ -133,7 +134,7 @@ final class AdminGraphQLEndpointTest extends TestCase
 
         $answer = self::send(self::query(
             '{ mediaEntries(first: 1, order: RATING, text: " glass ", kinds: [BOOK], '
-            . 'statuses: [FINISHED, WANT_TO], minOutOfTen: 8) '
+            . 'statuses: [FINISHED, WANT_TO], minOutOfTen: 8, finishedFrom: "2026-01-01") '
             . '{ nodes { title } pageInfo { hasNextPage endCursor } totalCount } }',
         ), [ListEntries::class => $list]);
 
@@ -142,6 +143,7 @@ final class AdminGraphQLEndpointTest extends TestCase
                 new EntryFilter([Kind::Book], [Status::Finished, Status::WantTo], 8.0, text: 'glass'),
                 EntryOrder::Rating,
                 1,
+                finishedFrom: '2026-01-01',
             ),
             $list->received(),
         );
@@ -150,6 +152,21 @@ final class AdminGraphQLEndpointTest extends TestCase
             'pageInfo' => ['hasNextPage' => true, 'endCursor' => 'MDFhMjcxMDctNTZkZi03YjliLWExNzQtMjQwODRjN2U2NTc4'],
             'totalCount' => 7,
         ]]], Responses::json($answer));
+    }
+
+    public function testAFilterThatIsNoFilterIsAGraphQLErrorNamingIt(): void
+    {
+        $answer = self::send(
+            self::query('{ mediaEntries(finishedFrom: "2026-13-01") { totalCount } }'),
+            [ListEntries::class => StandIn::giving(new InvalidFilter('finishedFrom', 'a day is YYYY-MM-DD'))],
+        );
+
+        $json = Responses::json($answer);
+        self::assertIsArray($json);
+        self::assertNull($json['data'] ?? null);
+        self::assertIsArray($json['errors'] ?? null);
+        self::assertIsArray($json['errors'][0] ?? null);
+        self::assertSame('finishedFrom: a day is YYYY-MM-DD.', $json['errors'][0]['message'] ?? null);
     }
 
     public function testTheHistoryIsOneLinePerEntry(): void

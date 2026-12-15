@@ -13,6 +13,7 @@ use App\Application\ImportExport\Data\ExportToImport;
 use App\Application\ImportExport\Data\ImportResult;
 use App\Application\ImportExport\ImportExport;
 use App\Application\ListEntries\Data\EntriesQuery;
+use App\Application\ListEntries\Error\InvalidFilter;
 use App\Application\ListEntries\ListEntries;
 use App\Application\ListEntries\ReadModel\EntryFilter;
 use App\Application\ReadHistory\ReadHistory;
@@ -25,6 +26,7 @@ use App\Domain\NoSuchEntry;
 use App\Domain\NoSuchExport;
 use App\Domain\Source;
 use App\Domain\UnreadableExport;
+use GraphQL\Error\UserError;
 use PersonalHub\Sdk\GraphQL\Connection;
 use RuntimeException;
 use Tkotosz\GraphQLFederation\Subgraph;
@@ -87,8 +89,17 @@ final class AdminSubgraph
         $after = Connection::decodeCursor(is_string($args['after'] ?? null) ? $args['after'] : null);
         $page = $this->pipelines->run(
             ListEntries::class,
-            new EntriesQuery(Arguments::filter($args), Arguments::order($args), $first, $after),
+            new EntriesQuery(
+                Arguments::filter($args),
+                Arguments::order($args),
+                $first,
+                $after,
+                Arguments::finishedFrom($args),
+            ),
         );
+        if ($page instanceof InvalidFilter) {
+            throw new UserError("$page->argument: $page->problem.");
+        }
         if ($page instanceof BrokenPipe) {
             throw new RuntimeException('The entries could not be read', 0, $page->exception);
         }

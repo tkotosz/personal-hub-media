@@ -66,6 +66,12 @@ final readonly class Arguments
         );
     }
 
+    /** @param array<string, mixed> $args the day `finishedFrom` names, as given (the use case reads it) */
+    public static function finishedFrom(array $args): ?string
+    {
+        return self::text($args['finishedFrom'] ?? null);
+    }
+
     /** @param array<string, mixed> $args */
     public static function order(array $args): EntryOrder
     {

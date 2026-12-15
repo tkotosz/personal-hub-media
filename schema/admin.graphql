@@ -193,7 +193,7 @@ input ImportMediaExportInput {
 }
 
 type Query {
-  "Entries in the order asked (newest added first by default); filtered by kinds, statuses, the least rating out of 10 (then only rated ones) and words."
+  "Entries in the order asked (newest added first by default); filtered by kinds, statuses, the least rating out of 10 (then only rated ones), words and the day finished from."
   mediaEntries(
     first: Int = 20
     after: String
@@ -205,6 +205,8 @@ type Query {
     text: String
     "Only the entries in the bin."
     deleted: Boolean = false
+    "Only entries finished on or after this day, YYYY-MM-DD (a year or a month finished counts from its first day); entries with no finish date are left out."
+    finishedFrom: String
   ): MediaEntryConnection!
   "An entry by its id, also when it is in the bin."
   mediaEntry(id: ID!): MediaEntry

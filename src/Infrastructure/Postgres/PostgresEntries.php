@@ -328,6 +328,11 @@ final readonly class PostgresEntries implements Entries, ListedEntries, Purger
             $where[] = 'e.rating_score IS NOT NULL AND e.rating_score * 10.0 / e.rating_scale >= CAST(? AS numeric)';
             $parameters[] = $filter->minOutOfTen;
         }
+        if ($filter->finishedFrom !== null) {
+            // a year or a month finished counts from its first day (PartialDate::firstDay())
+            $where[] = "e.finished_on IS NOT NULL AND rpad(e.finished_on, 10, '-01-01') >= ?";
+            $parameters[] = $filter->finishedFrom->firstDay();
+        }
         foreach ($filter->words() as $word) {
             $where[] = 'translate(lower(' . self::SEARCHED . '), ?, ?) LIKE ?';
             $parameters = [...$parameters, Folding::FROM, Folding::TO, '%' . addcslashes($word, '%_\\') . '%'];

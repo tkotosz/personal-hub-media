@@ -10,6 +10,10 @@ use App\Application\ApplyMyAnimeListEntry\ApplyMyAnimeListEntry;
 use App\Application\ApplyMyAnimeListEntry\Data\AppliedEntry;
 use App\Application\ApplyMyAnimeListEntry\Data\ListEntryToApply;
 use App\Application\ApplyMyAnimeListEntry\Data\Outcome;
+use App\Application\ApplySteamGame\ApplySteamGame;
+use App\Application\ApplySteamGame\Data\AppliedGame;
+use App\Application\ApplySteamGame\Data\GameOutcome;
+use App\Application\ApplySteamGame\Data\SteamGameToApply;
 use App\Application\ChangeEntry\ChangeEntry;
 use App\Application\ChangeEntry\Data\EntryChange;
 use App\Application\FollowExport\FollowExport;
@@ -337,6 +341,78 @@ final class AdminGraphQLEndpointTest extends TestCase
                 'path' => ['input', 'score'],
                 'code' => 'INVALID_ENTRY',
                 'message' => 'A score is 0 to 10 (0: not rated).',
+            ]],
+        ]]], Responses::json($answer));
+    }
+
+    public function testASteamGamesTextsAreTheCommandAndItsOutcomeIsAnswered(): void
+    {
+        $apply = StandIn::giving(new AppliedGame(GameOutcome::Added, self::entry()));
+        $mutation = 'mutation($i: ApplySteamGameInput!) { applySteamGame(input: $i) '
+            . '{ outcome entry { id } userErrors { path code message } } }';
+
+        $answer = self::send(self::query($mutation, ['i' => [
+            'appId' => '4002',
+            'name' => 'Iron Orchard',
+            'playtimeMinutes' => '125',
+            'lastPlayed' => '2026-11-02T19:30:00Z',
+        ]]), [ApplySteamGame::class => $apply]);
+        $onlyRequired = StandIn::giving(new AppliedGame(GameOutcome::Unchanged, self::entry()));
+        $unchanged = self::send(
+            self::query($mutation, ['i' => ['appId' => '4001', 'name' => 'Lantern Bay']]),
+            [ApplySteamGame::class => $onlyRequired],
+        );
+
+        self::assertEquals(
+            new SteamGameToApply('4002', 'Iron Orchard', '125', '2026-11-02T19:30:00Z'),
+            $apply->received(),
+        );
+        self::assertSame(['data' => ['applySteamGame' => [
+            'outcome' => 'ADDED',
+            'entry' => ['id' => self::ID],
+            'userErrors' => [],
+        ]]], Responses::json($answer));
+        self::assertEquals(
+            new SteamGameToApply('4001', 'Lantern Bay', '', ''),
+            $onlyRequired->received(),
+            'a value not given is empty',
+        );
+        self::assertSame(['data' => ['applySteamGame' => [
+            'outcome' => 'UNCHANGED',
+            'entry' => ['id' => self::ID],
+            'userErrors' => [],
+        ]]], Responses::json($unchanged));
+    }
+
+    public function testEachSteamOutcomeIsAnswered(): void
+    {
+        foreach (['UPDATED' => GameOutcome::Updated, 'IN_BIN' => GameOutcome::InBin] as $expected => $outcome) {
+            $answer = self::send(
+                self::query('mutation { applySteamGame(input: {appId: "1", name: "A"}) { outcome } }'),
+                [ApplySteamGame::class => StandIn::giving(new AppliedGame($outcome, self::entry()))],
+            );
+
+            self::assertSame(['data' => ['applySteamGame' => ['outcome' => $expected]]], Responses::json($answer));
+        }
+    }
+
+    public function testARefusedSteamValueIsAUserErrorOnIt(): void
+    {
+        $answer = self::send(
+            self::query('mutation { applySteamGame(input: {appId: "1", name: "A", playtimeMinutes: "x"}) '
+                . '{ outcome entry { id } userErrors { path code message } } }'),
+            [ApplySteamGame::class => StandIn::giving(new InvalidEntry([
+                'playtimeMinutes' => 'a playtime is a whole number of minutes',
+            ]))],
+        );
+
+        self::assertSame(['data' => ['applySteamGame' => [
+            'outcome' => null,
+            'entry' => null,
+            'userErrors' => [[
+                'path' => ['input', 'playtimeMinutes'],
+                'code' => 'INVALID_ENTRY',
+                'message' => 'A playtime is a whole number of minutes.',
             ]],
         ]]], Responses::json($answer));
     }

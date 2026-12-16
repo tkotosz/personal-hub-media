@@ -10,6 +10,10 @@ use App\Application\ApplyMyAnimeListEntry\ApplyMyAnimeListEntry;
 use App\Application\ApplyMyAnimeListEntry\Data\AppliedEntry;
 use App\Application\ApplyMyAnimeListEntry\Data\ListEntryToApply;
 use App\Application\ApplyMyAnimeListEntry\Data\Outcome;
+use App\Application\ApplySteamGame\ApplySteamGame;
+use App\Application\ApplySteamGame\Data\AppliedGame;
+use App\Application\ApplySteamGame\Data\GameOutcome;
+use App\Application\ApplySteamGame\Data\SteamGameToApply;
 use App\Application\ChangeEntry\ChangeEntry;
 use App\Application\ChangeEntry\Data\EntryChange;
 use App\Application\DeleteEntry\DeleteEntry;
@@ -84,6 +88,8 @@ final class AdminSubgraph
                     => $this->import($args, Source::SteamGamesPage),
                 'Mutation.applyMyAnimeListEntry' => fn (mixed $root, array $args): array
                     => $this->applyMyAnimeListEntry($args),
+                'Mutation.applySteamGame' => fn (mixed $root, array $args): array
+                    => $this->applySteamGame($args),
             ],
         );
     }
@@ -273,6 +279,47 @@ final class AdminSubgraph
             ],
             $result instanceof BrokenPipe => throw new RuntimeException(
                 'The MyAnimeList entry could not be applied',
+                0,
+                $result->exception,
+            ),
+        };
+    }
+
+    /**
+     * One Steam game applied: the input's texts are the command as they are (the use case checks
+     * them), its outcome and entry answered, a refused value as a user error.
+     *
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function applySteamGame(array $args): array
+    {
+        $input = Arguments::input($args);
+        $result = $this->pipelines->run(ApplySteamGame::class, new SteamGameToApply(
+            appId: Arguments::string($input, 'appId'),
+            name: Arguments::string($input, 'name'),
+            playtimeMinutes: Arguments::string($input, 'playtimeMinutes'),
+            lastPlayed: Arguments::string($input, 'lastPlayed'),
+        ));
+
+        return match (true) {
+            $result instanceof AppliedGame => [
+                'outcome' => match ($result->outcome) {
+                    GameOutcome::Added => 'ADDED',
+                    GameOutcome::Updated => 'UPDATED',
+                    GameOutcome::Unchanged => 'UNCHANGED',
+                    GameOutcome::InBin => 'IN_BIN',
+                },
+                'entry' => EntryAnswer::of($result->entry),
+                'userErrors' => [],
+            ],
+            $result instanceof InvalidEntry => [
+                'outcome' => null,
+                'entry' => null,
+                'userErrors' => self::userErrors($result),
+            ],
+            $result instanceof BrokenPipe => throw new RuntimeException(
+                'The Steam game could not be applied',
                 0,
                 $result->exception,
             ),

@@ -250,6 +250,38 @@ input ApplyMyAnimeListEntryInput {
   timesAgain: String
 }
 
+"What applying a Steam game did to the hub."
+enum MediaSteamOutcome {
+  "The hub lacked it: added."
+  ADDED
+  "The hub had it: its playtime changed."
+  UPDATED
+  "The hub had it with the same playtime."
+  UNCHANGED
+  "The hub has it in the bin: left there, untouched."
+  IN_BIN
+}
+
+type ApplySteamGamePayload {
+  "Null when the input is refused (userErrors)."
+  outcome: MediaSteamOutcome
+  "The hub's entry after it (in the bin, for IN_BIN); null when the input is refused."
+  entry: MediaEntry
+  userErrors: [UserError!]!
+}
+
+"One game the owner has on Steam, as the sync service reads it from Steam's Web API: every value as text (an empty playtime is 0; an empty last played is none)."
+input ApplySteamGameInput {
+  "Steam's app id of the game (digits)."
+  appId: String!
+  "The game's name on Steam."
+  name: String!
+  "The minutes played in all (digits)."
+  playtimeMinutes: String
+  "When it was last played: an ISO 8601 time (2026-11-02T19:30:00Z), or empty."
+  lastPlayed: String
+}
+
 type Query {
   "Entries in the order asked (newest added first by default); filtered by kinds, statuses, the least rating out of 10 (then only rated ones), words and the day finished from."
   mediaEntries(
@@ -291,6 +323,8 @@ type Mutation {
   importImdbWatchlist(input: ImportImdbExportInput!): ImportMediaExportPayload!
   "Applies one entry of the owner's MyAnimeList list (the hub follows MyAnimeList): one the hub lacks is added; one it has gets MyAnimeList's status, score (unless 0), progress, start and finish dates and times finished when they differ; titles, kind, format, notes and links stay the owner's; one in the bin is never touched."
   applyMyAnimeListEntry(input: ApplyMyAnimeListEntryInput!): ApplyMyAnimeListEntryPayload!
+  "Applies one game the owner has on Steam (the hub follows Steam): one the hub lacks is added, wanted when never played, else in progress; one it has gets Steam's playtime and last played as its progress when the playtime differs, and a wanted game played more becomes in progress; every other field, and finished, dropped and paused, stay the owner's; one in the bin is never touched."
+  applySteamGame(input: ApplySteamGameInput!): ApplySteamGamePayload!
   "Imports the Steam profile's Games page saved as a single file (MHTML); adds only what the hub lacks."
   importSteamGamesPage(input: ImportMediaExportInput!): ImportMediaExportPayload!
 }

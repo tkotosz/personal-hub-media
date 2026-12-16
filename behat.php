@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Tests\Application\AddEntryContext;
 use App\Tests\Application\ApplyMyAnimeListEntryContext;
+use App\Tests\Application\ApplySteamGameContext;
 use App\Tests\Application\ChangeEntryContext;
 use App\Tests\Application\DeleteEntryContext;
 use App\Tests\Application\EntriesContext;
@@ -34,6 +35,7 @@ return new Config()->withProfile(
             ExportsContext::class,
             AddEntryContext::class,
             ApplyMyAnimeListEntryContext::class,
+            ApplySteamGameContext::class,
             ChangeEntryContext::class,
             DeleteEntryContext::class,
             FollowExportContext::class,

@@ -36,13 +36,27 @@ lists, edits and imports entries.
   progress, the start and finish dates and the times finished. Titles, kind, format, notes and
   links stay the owner's; an entry in the bin is never touched. The answer's `outcome` says
   which: `ADDED`, `UPDATED`, `UNCHANGED` or `IN_BIN`.
+- **Following Steam** (`applySteamGame`, tool `media_apply_steam_game`; the sync service reads
+  the owner's Steam games daily and an automations rule applies each new game, or one whose
+  playtime changed, with the event's fields, every value as text: `appId`, `name`,
+  `playtimeMinutes`, `lastPlayed`): a game the hub lacks (by its source id `steam:<appid>`, as the
+  games page's import gives it; deleted entries count) is added, wanted when never played, in
+  progress when played, its playtime and the day last played as its progress, written as the
+  import writes it (`778.7 hours played, last played 2 Nov 2026`; `45 minutes played` under an
+  hour). Of a game the hub has, Steam owns only the progress, and only when the playtime differs
+  from the one the hub's progress line tells (to the tenth of an hour the line keeps; a line that
+  tells none counts as never played): the progress follows Steam through the same store as any
+  change, and a wanted game played more than the hub knew becomes in progress. Finished, dropped,
+  paused and every other field stay the owner's; an entry in the bin is never touched. The
+  answer's `outcome`: `ADDED`, `UPDATED`, `UNCHANGED` or `IN_BIN`.
 - **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): `mediaEntries` (paged;
   newest added first, or by title, rating or latest finished; filtered by kinds, statuses, least
   rating out of 10, words in the titles or creators with case and accents ignored, finished on or
 after a day, or the bin), `mediaEntry`, `mediaHistory`
   (everything as plain text, one line per entry: what Claude reads), create, update (only the
   fields given), delete (to the bin for 30 days, then purged by the worker), restore, one
-  import mutation per source, and `applyMyAnimeListEntry`. **Tools for Claude** in `mcp-tools/admin.graphql`.
+  import mutation per source, `applyMyAnimeListEntry` and `applySteamGame`. **Tools for Claude** in
+  `mcp-tools/admin.graphql`.
 - **Events** (CloudEvents on the `events` exchange, through the outbox): `media.entry.created`,
   `.updated`, `.deleted`, `.restored`, `.purged`, and every entry as a search document for the
   search service (`media.searchDocument.updated` / `.deleted`); it answers the search service's

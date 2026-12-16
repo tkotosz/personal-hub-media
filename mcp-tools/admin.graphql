@@ -103,3 +103,12 @@ mutation MediaApplyMyAnimeListEntry($kind: String!, $malId: String!, $title: Str
     userErrors { path code message }
   }
 }
+
+mutation MediaApplySteamGame($appId: String!, $name: String!, $playtimeMinutes: String, $lastPlayed: String)
+@mcpTool(name: "media_apply_steam_game", description: "Applies one game the owner has on Steam to the hub, which follows Steam (an automations rule runs it with the fields of the sync service's sync.item.received event for the steam source). Every value is text: appId (Steam's app id, digits), name, playtimeMinutes (minutes played in all; empty = 0), lastPlayed (an ISO 8601 time, or empty). A game the hub lacks is ADDED (never played: want_to; played: in_progress; the playtime and last played as its progress); one it has is UPDATED with Steam's playtime and last played as its progress when the playtime differs (a want_to game played more becomes in_progress), else UNCHANGED; finished, dropped, paused and every other field stay the owner's; one in the bin is IN_BIN, never touched. userErrors explains a refused value.") {
+  applySteamGame(input: { appId: $appId, name: $name, playtimeMinutes: $playtimeMinutes, lastPlayed: $lastPlayed }) {
+    outcome
+    entry { id kind title status progress sourceIds deletedAt }
+    userErrors { path code message }
+  }
+}

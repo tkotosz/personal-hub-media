@@ -6,6 +6,8 @@ use App\Tests\Application\AddEntryContext;
 use App\Tests\Application\ChangeEntryContext;
 use App\Tests\Application\DeleteEntryContext;
 use App\Tests\Application\EntriesContext;
+use App\Tests\Application\ExportsContext;
+use App\Tests\Application\FollowExportContext;
 use App\Tests\Application\ImportExportContext;
 use App\Tests\Application\ListEntriesContext;
 use App\Tests\Application\ReadHistoryContext;
@@ -28,9 +30,11 @@ return new Config()->withProfile(
             'autowire' => true,
         ])->withContexts(
             EntriesContext::class,
+            ExportsContext::class,
             AddEntryContext::class,
             ChangeEntryContext::class,
             DeleteEntryContext::class,
+            FollowExportContext::class,
             ImportExportContext::class,
             ListEntriesContext::class,
             ReadHistoryContext::class,

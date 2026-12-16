@@ -116,17 +116,21 @@ type MediaEntryPayload {
   userErrors: [UserError!]!
 }
 
-"What an import did."
+"What an import did: each entry read is added, updated, already there or skipped."
 type MediaImport {
-  "myanimelist, goodreads, imdb or steam."
+  "myanimelist, goodreads, imdb, imdb-watchlist or steam."
   source: String!
   "Entries read from the export."
   read: Int!
   added: Int!
+  "Following the source only: entries the hub had, changed in the fields the source owns (IMDb ratings: the score and the day rated)."
+  updated: Int!
   "Already in the hub (by their source ids; deleted ones too): left as they are."
   alreadyThere: Int!
   "Left out: their fields were not an entry's (problems lists the first ones)."
   skipped: Int!
+  "Following the source only: entries the hub has from it that its export no longer lists (rated titles for the ratings, wanted ones for the watchlist); kept, only counted."
+  goneFromSource: Int!
   problems: [String!]!
 }
 
@@ -192,6 +196,13 @@ input ImportMediaExportInput {
   path: String!
 }
 
+input ImportImdbExportInput {
+  "The uploaded file's path in the hub's files, in the media folder: media/imports/<name>."
+  path: String!
+  "Follow IMDb: besides adding what the hub lacks, the entries the hub has get what IMDb owns (the ratings' score and day rated; a wanted title rated becomes finished) and what IMDb no longer lists is counted (goneFromSource). Entries in the bin are never touched. Without it, only adds."
+  follow: Boolean = false
+}
+
 type Query {
   "Entries in the order asked (newest added first by default); filtered by kinds, statuses, the least rating out of 10 (then only rated ones), words and the day finished from."
   mediaEntries(
@@ -227,8 +238,10 @@ type Mutation {
   importMyAnimeListExport(input: ImportMediaExportInput!): ImportMediaExportPayload!
   "Imports a Goodreads library export (CSV); adds only what the hub lacks."
   importGoodreadsExport(input: ImportMediaExportInput!): ImportMediaExportPayload!
-  "Imports an IMDb ratings export (CSV); adds only what the hub lacks."
-  importImdbRatings(input: ImportMediaExportInput!): ImportMediaExportPayload!
+  "Imports an IMDb ratings export (CSV); adds only what the hub lacks, or follows IMDb with follow: true."
+  importImdbRatings(input: ImportImdbExportInput!): ImportMediaExportPayload!
+  "Imports an IMDb watchlist export (CSV) as wanted titles; adds only what the hub lacks, or follows IMDb with follow: true."
+  importImdbWatchlist(input: ImportImdbExportInput!): ImportMediaExportPayload!
   "Imports the Steam profile's Games page saved as a single file (MHTML); adds only what the hub lacks."
   importSteamGamesPage(input: ImportMediaExportInput!): ImportMediaExportPayload!
 }

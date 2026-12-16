@@ -62,6 +62,15 @@ interface Entries
     public function knownSourceIds(array $sourceIds): array;
 
     /**
+     * Every entry with a source id that starts with the prefix (`imdb:`), deleted ones too: what
+     * the hub has from a source it follows.
+     *
+     * @return list<Entry> oldest added first
+     * @throws RuntimeException the store is down
+     */
+    public function fromSource(string $sourceIdPrefix): array;
+
+    /**
      * Announces every entry not deleted to the search service again (`media.searchDocument.updated`
      * each), then `media.searchReindex.completed` with the reindex's id and the count.
      *

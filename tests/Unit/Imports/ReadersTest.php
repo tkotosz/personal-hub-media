@@ -8,6 +8,7 @@ use App\Domain\EntryFields;
 use App\Domain\ImportedEntry;
 use App\Infrastructure\Imports\GoodreadsExport;
 use App\Infrastructure\Imports\ImdbRatingsExport;
+use App\Infrastructure\Imports\ImdbWatchlistExport;
 use App\Infrastructure\Imports\MyAnimeListExport;
 use App\Infrastructure\Imports\SteamGamesPage;
 use PHPUnit\Framework\TestCase;
@@ -117,6 +118,42 @@ final class ReadersTest extends TestCase
         ]);
     }
 
+    public function testImdbWatchlist(): void
+    {
+        $entries = ImdbWatchlistExport::entries(self::fixture('imdb_watchlist.csv'));
+
+        self::assertIsArray($entries);
+        self::assertCount(3, $entries, 'a row without an IMDb id is left out');
+        self::assertEquals(new ImportedEntry(['imdb:tt9100001'], new EntryFields(
+            kind: 'movie',
+            hungarianTitle: 'Üvegkertek',
+            originalTitle: 'Glass Orchards',
+            format: 'Movie',
+            year: 2025,
+            creators: ['Mira Holt', 'Ada Wren'],
+            links: [['site' => 'imdb', 'url' => 'https://www.imdb.com/title/tt9100001/']],
+            status: 'want_to',
+            ratingScale: 10,
+            times: 0,
+        )), $entries[0], 'the same source id and fields as a rated title, wanted; the description left out');
+        self::assertSame('series', $entries[1]->fields->kind);
+        self::assertNull($entries[1]->fields->hungarianTitle, 'the same title: original only');
+        self::assertSame([], $entries[1]->fields->creators);
+        self::assertSame('Copper Bells', $entries[2]->fields->originalTitle, 'no original title: the title');
+        self::assertNull($entries[2]->fields->year, 'not a year');
+        self::assertSame(
+            ['want_to', null, null, 0],
+            [
+                $entries[2]->fields->status,
+                $entries[2]->fields->ratingScore,
+                $entries[2]->fields->ratedOn,
+                $entries[2]->fields->times,
+            ],
+            'a rating on the watchlist is left to the ratings export',
+        );
+        self::assertSame([], ImdbWatchlistExport::entries("Position,Const,Title,Title Type\n"), 'an empty watchlist');
+    }
+
     public function testSteamGamesPage(): void
     {
         $entries = SteamGamesPage::entries(self::fixture('steam_games.mhtml'));
@@ -145,6 +182,10 @@ final class ReadersTest extends TestCase
         self::assertIsString(MyAnimeListExport::entries("\x1f\x8b broken"));
         self::assertIsString(GoodreadsExport::entries($csv));
         self::assertIsString(ImdbRatingsExport::entries(self::fixture('goodreads_library_export.csv')));
+        $watchlistAsRatings = ImdbRatingsExport::entries(self::fixture('imdb_watchlist.csv'));
+        self::assertIsString($watchlistAsRatings, 'the watchlist has the ratings\' columns too');
+        self::assertStringContainsString('watchlist', $watchlistAsRatings);
+        self::assertIsString(ImdbWatchlistExport::entries($csv), 'the ratings have no Position');
         self::assertIsString(SteamGamesPage::entries($csv));
         self::assertIsString(SteamGamesPage::entries('<html><body>nothing here: steamcommunity.com</body></html>'));
     }

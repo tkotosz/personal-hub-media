@@ -96,6 +96,29 @@ final class EntriesTest extends TestCase
 
     /** @param Closure(): (Entries&ListedEntries) $adapter */
     #[DataProvider('adapters')]
+    public function testTheEntriesFromASourceAreFoundByTheirSourceIdsPrefixDeletedOnesToo(Closure $adapter): void
+    {
+        $entries = $adapter();
+        $at = new DateTimeImmutable('2026-12-13T20:00:00.001Z');
+        $details = self::details(new EntryFields(kind: 'movie', originalTitle: 'Paper Rivers', status: 'finished'));
+        $rated = $entries->add($details, ['imdb:tt9000001'], $at);
+        $entries->add($details, ['goodreads:70001'], new DateTimeImmutable('2026-12-13T20:00:00.002Z'));
+        $binned = $entries->add($details, ['imdb:tt9000002'], new DateTimeImmutable('2026-12-13T20:00:00.003Z'));
+        $entries->add($details, ['imdbx:tt1', 'xximdb:tt2'], new DateTimeImmutable('2026-12-13T20:00:00.004Z'));
+        $entries->add($details, ['imdb_tt3'], new DateTimeImmutable('2026-12-13T20:00:00.005Z'));
+        $entries->delete($binned->id, $at);
+
+        $found = $entries->fromSource('imdb:');
+
+        self::assertSame([$rated->id, $binned->id], self::ids($found), 'oldest first; only that prefix');
+        self::assertSame(['imdb:tt9000001'], $found[0]->sourceIds);
+        self::assertNotNull($found[1]->deletedAt);
+        self::assertSame([], $entries->fromSource('imdb%'), 'the prefix is no pattern');
+        self::assertSame([], $entries->fromSource('steam:'));
+    }
+
+    /** @param Closure(): (Entries&ListedEntries) $adapter */
+    #[DataProvider('adapters')]
     public function testAnEntryIsChangedDeletedAndRestored(Closure $adapter): void
     {
         $entries = $adapter();

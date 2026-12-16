@@ -94,6 +94,14 @@ final class EntriesContext implements Context
         }
     }
 
+    #[Then('/^the change of "([^"]+)" is announced and sent to search$/')]
+    public function theChangeIsAnnounced(string $title): void
+    {
+        $id = Owner::entry($this->entries, $title)->id;
+        Assert::inArray("media.entry.updated $id", $this->entries->announced);
+        Assert::inArray("media.searchDocument.updated $id", $this->entries->announced);
+    }
+
     #[Then('/^"([^"]+)" is in the bin and not in the lists$/')]
     public function theEntryIsInTheBin(string $title): void
     {

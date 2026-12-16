@@ -203,6 +203,53 @@ input ImportImdbExportInput {
   follow: Boolean = false
 }
 
+"What applying a MyAnimeList entry did to the hub."
+enum MediaMyAnimeListOutcome {
+  "The hub lacked it: added."
+  ADDED
+  "The hub had it: what MyAnimeList owns changed."
+  UPDATED
+  "The hub had it as MyAnimeList has it."
+  UNCHANGED
+  "The hub has it in the bin: left there, untouched."
+  IN_BIN
+}
+
+type ApplyMyAnimeListEntryPayload {
+  "Null when the input is refused (userErrors)."
+  outcome: MediaMyAnimeListOutcome
+  "The hub's entry after it (in the bin, for IN_BIN); null when the input is refused."
+  entry: MediaEntry
+  userErrors: [UserError!]!
+}
+
+"One entry of the owner's MyAnimeList list, as the sync service reads it from MyAnimeList's API: every value as text (an empty one is none; an empty count is 0)."
+input ApplyMyAnimeListEntryInput {
+  "anime or manga."
+  kind: String!
+  "MyAnimeList's id of the title (digits)."
+  malId: String!
+  "The romanized title."
+  title: String!
+  englishTitle: String
+  "MyAnimeList's media type: tv, movie, ova, ona, special, manga, light_novel, …"
+  mediaType: String
+  "MyAnimeList's: watching, reading, completed, on_hold, dropped, plan_to_watch or plan_to_read."
+  status: String!
+  "0 to 10; 0: not rated."
+  score: String
+  "Episodes watched or chapters read."
+  progress: String
+  "Episodes or chapters the title has; 0: not known."
+  total: String
+  "YYYY-MM-DD, or empty."
+  startDate: String
+  "YYYY-MM-DD, or empty."
+  finishDate: String
+  "Times re-watched or re-read."
+  timesAgain: String
+}
+
 type Query {
   "Entries in the order asked (newest added first by default); filtered by kinds, statuses, the least rating out of 10 (then only rated ones), words and the day finished from."
   mediaEntries(
@@ -242,6 +289,8 @@ type Mutation {
   importImdbRatings(input: ImportImdbExportInput!): ImportMediaExportPayload!
   "Imports an IMDb watchlist export (CSV) as wanted titles; adds only what the hub lacks, or follows IMDb with follow: true."
   importImdbWatchlist(input: ImportImdbExportInput!): ImportMediaExportPayload!
+  "Applies one entry of the owner's MyAnimeList list (the hub follows MyAnimeList): one the hub lacks is added; one it has gets MyAnimeList's status, score (unless 0), progress, start and finish dates and times finished when they differ; titles, kind, format, notes and links stay the owner's; one in the bin is never touched."
+  applyMyAnimeListEntry(input: ApplyMyAnimeListEntryInput!): ApplyMyAnimeListEntryPayload!
   "Imports the Steam profile's Games page saved as a single file (MHTML); adds only what the hub lacks."
   importSteamGamesPage(input: ImportMediaExportInput!): ImportMediaExportPayload!
 }

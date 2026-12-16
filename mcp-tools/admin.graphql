@@ -94,3 +94,12 @@ mutation MediaImportSteam($path: String!)
     userErrors { path code message }
   }
 }
+
+mutation MediaApplyMyAnimeListEntry($kind: String!, $malId: String!, $title: String!, $englishTitle: String, $mediaType: String, $status: String!, $score: String, $progress: String, $total: String, $startDate: String, $finishDate: String, $timesAgain: String)
+@mcpTool(name: "media_apply_myanimelist_entry", description: "Applies one entry of the owner's MyAnimeList list to the hub, which follows MyAnimeList (an automations rule runs it with the fields of the sync service's sync.item.received event for the myanimelist source). Every value is text: kind (anime or manga), malId, title (romanized), englishTitle, mediaType (tv, movie, manga, light_novel, …), status (watching, reading, completed, on_hold, dropped, plan_to_watch, plan_to_read), score (0 to 10, 0 = not rated), progress (episodes watched or chapters read), total (0 = not known), startDate and finishDate (YYYY-MM-DD or empty), timesAgain (re-watches or re-reads). An entry the hub lacks is ADDED; one it has is UPDATED with MyAnimeList's status, score (a 0 leaves the hub's rating), progress, dates and times finished when they differ, else UNCHANGED; titles, kind, format, notes and links stay the owner's; one in the bin is IN_BIN, never touched. userErrors explains a refused value.") {
+  applyMyAnimeListEntry(input: { kind: $kind, malId: $malId, title: $title, englishTitle: $englishTitle, mediaType: $mediaType, status: $status, score: $score, progress: $progress, total: $total, startDate: $startDate, finishDate: $finishDate, timesAgain: $timesAgain }) {
+    outcome
+    entry { id kind title status rating { score scale } progress startedOn finishedOn times sourceIds deletedAt }
+    userErrors { path code message }
+  }
+}

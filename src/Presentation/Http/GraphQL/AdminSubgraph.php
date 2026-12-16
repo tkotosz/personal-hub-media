@@ -6,6 +6,10 @@ namespace App\Presentation\Http\GraphQL;
 
 use App\Application\AddEntry\AddEntry;
 use App\Application\AddEntry\Data\NewEntry;
+use App\Application\ApplyMyAnimeListEntry\ApplyMyAnimeListEntry;
+use App\Application\ApplyMyAnimeListEntry\Data\AppliedEntry;
+use App\Application\ApplyMyAnimeListEntry\Data\ListEntryToApply;
+use App\Application\ApplyMyAnimeListEntry\Data\Outcome;
 use App\Application\ChangeEntry\ChangeEntry;
 use App\Application\ChangeEntry\Data\EntryChange;
 use App\Application\DeleteEntry\DeleteEntry;
@@ -78,6 +82,8 @@ final class AdminSubgraph
                     => $this->import($args, Source::ImdbWatchlist),
                 'Mutation.importSteamGamesPage' => fn (mixed $root, array $args): array
                     => $this->import($args, Source::SteamGamesPage),
+                'Mutation.applyMyAnimeListEntry' => fn (mixed $root, array $args): array
+                    => $this->applyMyAnimeListEntry($args),
             ],
         );
     }
@@ -224,20 +230,61 @@ final class AdminSubgraph
         };
     }
 
+    /**
+     * One MyAnimeList list entry applied: the input's texts are the command as they are (the use
+     * case checks them), its outcome and entry answered, a refused value as a user error.
+     *
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function applyMyAnimeListEntry(array $args): array
+    {
+        $input = Arguments::input($args);
+        $result = $this->pipelines->run(ApplyMyAnimeListEntry::class, new ListEntryToApply(
+            kind: Arguments::string($input, 'kind'),
+            malId: Arguments::string($input, 'malId'),
+            title: Arguments::string($input, 'title'),
+            englishTitle: Arguments::string($input, 'englishTitle'),
+            mediaType: Arguments::string($input, 'mediaType'),
+            status: Arguments::string($input, 'status'),
+            score: Arguments::string($input, 'score'),
+            progress: Arguments::string($input, 'progress'),
+            total: Arguments::string($input, 'total'),
+            startDate: Arguments::string($input, 'startDate'),
+            finishDate: Arguments::string($input, 'finishDate'),
+            timesAgain: Arguments::string($input, 'timesAgain'),
+        ));
+
+        return match (true) {
+            $result instanceof AppliedEntry => [
+                'outcome' => match ($result->outcome) {
+                    Outcome::Added => 'ADDED',
+                    Outcome::Updated => 'UPDATED',
+                    Outcome::Unchanged => 'UNCHANGED',
+                    Outcome::InBin => 'IN_BIN',
+                },
+                'entry' => EntryAnswer::of($result->entry),
+                'userErrors' => [],
+            ],
+            $result instanceof InvalidEntry => [
+                'outcome' => null,
+                'entry' => null,
+                'userErrors' => self::userErrors($result),
+            ],
+            $result instanceof BrokenPipe => throw new RuntimeException(
+                'The MyAnimeList entry could not be applied',
+                0,
+                $result->exception,
+            ),
+        };
+    }
+
     /** @return array<string, mixed> */
     private function entryPayload(Entry|InvalidEntry|NoSuchEntry|BrokenPipe $result, string $broke): array
     {
         return match (true) {
             $result instanceof Entry => ['entry' => EntryAnswer::of($result), 'userErrors' => []],
-            $result instanceof InvalidEntry => ['entry' => null, 'userErrors' => array_map(
-                static fn (string $field, string $problem): array => [
-                    'path' => ['input', $field],
-                    'code' => 'INVALID_ENTRY',
-                    'message' => ucfirst($problem) . '.',
-                ],
-                array_keys($result->problems),
-                $result->problems,
-            )],
+            $result instanceof InvalidEntry => ['entry' => null, 'userErrors' => self::userErrors($result)],
             $result instanceof NoSuchEntry => ['entry' => null, 'userErrors' => [[
                 'path' => ['id'],
                 'code' => 'NOT_FOUND',
@@ -245,5 +292,23 @@ final class AdminSubgraph
             ]]],
             $result instanceof BrokenPipe => throw new RuntimeException($broke, 0, $result->exception),
         };
+    }
+
+    /**
+     * Each problem of an input refused as an entry's, a user error on its field.
+     *
+     * @return list<array{path: list<string>, code: string, message: string}>
+     */
+    private static function userErrors(InvalidEntry $invalid): array
+    {
+        return array_map(
+            static fn (string $field, string $problem): array => [
+                'path' => ['input', $field],
+                'code' => 'INVALID_ENTRY',
+                'message' => ucfirst($problem) . '.',
+            ],
+            array_keys($invalid->problems),
+            $invalid->problems,
+        );
     }
 }

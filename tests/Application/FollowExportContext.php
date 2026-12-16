@@ -66,12 +66,4 @@ final class FollowExportContext implements Context
         Assert::same([$details->rating?->score, $details->rating?->scale], [$score, 10]);
         Assert::same($details->ratedOn?->asString(), $ratedOn);
     }
-
-    #[Then('/^the change of "([^"]+)" is announced and sent to search$/')]
-    public function theChangeIsAnnounced(string $title): void
-    {
-        $id = Owner::entry($this->entries, $title)->id;
-        Assert::inArray("media.entry.updated $id", $this->entries->announced);
-        Assert::inArray("media.searchDocument.updated $id", $this->entries->announced);
-    }
 }

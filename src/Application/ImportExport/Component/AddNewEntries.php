@@ -40,11 +40,7 @@ final readonly class AddNewEntries
             if (!$details instanceof EntryDetails) {
                 ++$skipped;
                 if (count($problems) < self::PROBLEMS) {
-                    $problems[] = $imported->sourceIds[0] . ': ' . implode('; ', array_map(
-                        static fn (string $field, string $problem): string => "$field: $problem",
-                        array_keys($details->problems),
-                        $details->problems,
-                    ));
+                    $problems[] = $imported->sourceIds[0] . ': ' . $details->asText();
                 }
                 continue;
             }
@@ -52,6 +48,15 @@ final readonly class AddNewEntries
             ++$added;
         }
 
-        return new ImportResult($export->source, count($export->entries), $added, $alreadyThere, $skipped, $problems);
+        return new ImportResult(
+            $export->source,
+            count($export->entries),
+            $added,
+            0,
+            $alreadyThere,
+            $skipped,
+            0,
+            $problems,
+        );
     }
 }

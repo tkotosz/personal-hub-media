@@ -198,6 +198,18 @@ final readonly class PostgresEntries implements Entries, ListedEntries, Purger
         )));
     }
 
+    public function fromSource(string $sourceIdPrefix): array
+    {
+        return $this->read(fn (): array => array_values(array_map(
+            static fn (mixed $row): Entry => self::entry(is_array($row) ? $row : []),
+            $this->query(
+                'SELECT ' . self::COLUMNS . ' FROM entries e WHERE EXISTS (SELECT 1 FROM entry_sources s '
+                . "WHERE s.entry_id = e.id AND s.source_id LIKE ? ESCAPE '\\') ORDER BY e.id",
+                [addcslashes($sourceIdPrefix, '%_\\') . '%'],
+            )->fetchAll(PDO::FETCH_ASSOC),
+        )));
+    }
+
     public function announceAllForSearch(string $reindexId): int
     {
         return $this->inTransaction(function () use ($reindexId): int {

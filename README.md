@@ -14,9 +14,18 @@ lists, edits and imports entries.
   it was imported from.
 - **Imports** of the owner's exports, uploaded to the hub's files in the service's own folder
   (`media/imports/…`): MyAnimeList's anime and manga lists (`.xml.gz`), Goodreads' library
-  (CSV), IMDb's ratings (CSV), and the Steam profile's Games page saved as one file (MHTML;
+  (CSV), IMDb's ratings and watchlist (CSV; a watchlist title is wanted, under the same source
+  id as its rating, `imdb:tt…`), and the Steam profile's Games page saved as one file (MHTML;
   Steam has no export). An import adds only what the hub lacks (by source id: deleted entries
   count), so it can run again; it never changes an entry it has.
+- **Following IMDb** (`follow: true` on the IMDb imports; the sync service exports IMDb daily and
+  an automations rule runs the import): besides adding what the hub lacks, an entry the hub has
+  gets what IMDb owns, through the same store as any change (announced, sent to search): a
+  rated title's score and day rated, and a wanted title that was rated becomes finished. Everything
+  else stays the owner's; a watchlist title the hub has is left as it is; an entry in the bin is
+  never touched. What IMDb no longer lists (a rated title for the ratings, a wanted one for the
+  watchlist) is only counted (`goneFromSource`), never deleted. The import's result counts what
+  was added, updated, already there, skipped and gone.
 - **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): `mediaEntries` (paged;
   newest added first, or by title, rating or latest finished; filtered by kinds, statuses, least
   rating out of 10, words in the titles or creators with case and accents ignored, finished on or

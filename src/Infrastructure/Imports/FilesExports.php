@@ -48,6 +48,7 @@ final readonly class FilesExports implements Exports
             Source::MyAnimeList => MyAnimeListExport::entries($bytes),
             Source::Goodreads => GoodreadsExport::entries($bytes),
             Source::ImdbRatings => ImdbRatingsExport::entries($bytes),
+            Source::ImdbWatchlist => ImdbWatchlistExport::entries($bytes),
             Source::SteamGamesPage => SteamGamesPage::entries($bytes),
         };
 

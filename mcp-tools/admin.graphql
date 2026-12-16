@@ -58,7 +58,7 @@ mutation MediaRestoreEntry($id: ID!)
 mutation MediaImportMyAnimeList($path: String!)
 @mcpTool(name: "media_import_myanimelist", description: "Imports a MyAnimeList list export (anime or manga list, .xml.gz as downloaded) the owner uploaded to the hub's files in the media folder (its path there, e.g. media/imports/animelist.xml.gz): adds the entries the hub lacks, leaves the others as they are. The file cannot come through the chat: the owner uploads it at {ADMIN_URL}/browse?upload=1&folder=media first (files_list finds its path).") {
   importMyAnimeListExport(input: { path: $path }) {
-    import { source read added alreadyThere skipped problems }
+    import { source read added updated alreadyThere skipped goneFromSource problems }
     userErrors { path code message }
   }
 }
@@ -66,15 +66,23 @@ mutation MediaImportMyAnimeList($path: String!)
 mutation MediaImportGoodreads($path: String!)
 @mcpTool(name: "media_import_goodreads", description: "Imports a Goodreads library export (goodreads_library_export.csv) the owner uploaded to the hub's files in the media folder (its path there): adds the books the hub lacks, leaves the others as they are. The owner uploads it at {ADMIN_URL}/browse?upload=1&folder=media first.") {
   importGoodreadsExport(input: { path: $path }) {
-    import { source read added alreadyThere skipped problems }
+    import { source read added updated alreadyThere skipped goneFromSource problems }
     userErrors { path code message }
   }
 }
 
-mutation MediaImportImdb($path: String!)
-@mcpTool(name: "media_import_imdb", description: "Imports an IMDb ratings export (the CSV from Your Ratings → Export) the owner uploaded to the hub's files in the media folder (its path there): adds the rated titles the hub lacks, leaves the others as they are. The owner uploads it at {ADMIN_URL}/browse?upload=1&folder=media first.") {
-  importImdbRatings(input: { path: $path }) {
-    import { source read added alreadyThere skipped problems }
+mutation MediaImportImdb($path: String!, $follow: Boolean = false)
+@mcpTool(name: "media_import_imdb", description: "Imports an IMDb ratings export (the CSV from Your Ratings → Export) the owner uploaded to the hub's files in the media folder (its path there): adds the rated titles the hub lacks, leaves the others as they are. With follow: true it follows IMDb: a title the hub has gets IMDb's score and day rated when they differ (a WANT_TO one becomes FINISHED), everything else stays the owner's; entries in the bin are never touched; goneFromSource counts rated IMDb titles no longer in the export (nothing is deleted). The owner uploads it at {ADMIN_URL}/browse?upload=1&folder=media first.") {
+  importImdbRatings(input: { path: $path, follow: $follow }) {
+    import { source read added updated alreadyThere skipped goneFromSource problems }
+    userErrors { path code message }
+  }
+}
+
+mutation MediaImportImdbWatchlist($path: String!, $follow: Boolean = false)
+@mcpTool(name: "media_import_imdb_watchlist", description: "Imports an IMDb watchlist export (the CSV from the watchlist's Export) the owner uploaded to the hub's files in the media folder (its path there): adds the titles the hub lacks as WANT_TO, leaves the others as they are (a title the hub has, rated or not, is the same entry). With follow: true, goneFromSource also counts the WANT_TO IMDb titles no longer on the watchlist (nothing is deleted); entries in the bin are never touched. The owner uploads it at {ADMIN_URL}/browse?upload=1&folder=media first.") {
+  importImdbWatchlist(input: { path: $path, follow: $follow }) {
+    import { source read added updated alreadyThere skipped goneFromSource problems }
     userErrors { path code message }
   }
 }
@@ -82,7 +90,7 @@ mutation MediaImportImdb($path: String!)
 mutation MediaImportSteam($path: String!)
 @mcpTool(name: "media_import_steam", description: "Imports the owner's Steam games from the profile's Games page saved by Chrome as one file (Save as → Webpage, Single File: .mhtml), uploaded to the hub's files in the media folder (its path there): adds the games the hub lacks (never played: WANT_TO; played: PAUSED, with the playtime). The owner uploads it at {ADMIN_URL}/browse?upload=1&folder=media first.") {
   importSteamGamesPage(input: { path: $path }) {
-    import { source read added alreadyThere skipped problems }
+    import { source read added updated alreadyThere skipped goneFromSource problems }
     userErrors { path code message }
   }
 }

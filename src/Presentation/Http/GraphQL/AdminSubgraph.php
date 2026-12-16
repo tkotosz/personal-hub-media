@@ -9,6 +9,7 @@ use App\Application\AddEntry\Data\NewEntry;
 use App\Application\ChangeEntry\ChangeEntry;
 use App\Application\ChangeEntry\Data\EntryChange;
 use App\Application\DeleteEntry\DeleteEntry;
+use App\Application\FollowExport\FollowExport;
 use App\Application\ImportExport\Data\ExportToImport;
 use App\Application\ImportExport\Data\ImportResult;
 use App\Application\ImportExport\ImportExport;
@@ -73,6 +74,8 @@ final class AdminSubgraph
                     => $this->import($args, Source::Goodreads),
                 'Mutation.importImdbRatings' => fn (mixed $root, array $args): array
                     => $this->import($args, Source::ImdbRatings),
+                'Mutation.importImdbWatchlist' => fn (mixed $root, array $args): array
+                    => $this->import($args, Source::ImdbWatchlist),
                 'Mutation.importSteamGamesPage' => fn (mixed $root, array $args): array
                     => $this->import($args, Source::SteamGamesPage),
             ],
@@ -177,21 +180,30 @@ final class AdminSubgraph
     }
 
     /**
+     * An import: the one that follows its source when the input asks (`follow: true`, IMDb's
+     * inputs only), else the one that only adds.
+     *
      * @param array<string, mixed> $args
      * @return array<string, mixed>
      */
     private function import(array $args, Source $source): array
     {
-        $path = Arguments::string(Arguments::input($args), 'path');
-        $result = $this->pipelines->run(ImportExport::class, new ExportToImport($path, $source));
+        $input = Arguments::input($args);
+        $path = Arguments::string($input, 'path');
+        $command = new ExportToImport($path, $source);
+        $result = ($input['follow'] ?? false) === true
+            ? $this->pipelines->run(FollowExport::class, $command)
+            : $this->pipelines->run(ImportExport::class, $command);
 
         return match (true) {
             $result instanceof ImportResult => ['import' => [
                 'source' => $result->source->value,
                 'read' => $result->read,
                 'added' => $result->added,
+                'updated' => $result->updated,
                 'alreadyThere' => $result->alreadyThere,
                 'skipped' => $result->skipped,
+                'goneFromSource' => $result->goneFromSource,
                 'problems' => $result->problems,
             ], 'userErrors' => []],
             $result instanceof NoSuchExport => ['import' => null, 'userErrors' => [[

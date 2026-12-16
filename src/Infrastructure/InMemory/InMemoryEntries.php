@@ -91,6 +91,17 @@ final class InMemoryEntries implements Entries, ListedEntries
         return array_values(array_unique($known));
     }
 
+    public function fromSource(string $sourceIdPrefix): array
+    {
+        return array_values(array_filter(
+            $this->entries,
+            static fn (Entry $entry): bool => array_any(
+                $entry->sourceIds,
+                static fn (string $sourceId): bool => str_starts_with($sourceId, $sourceIdPrefix),
+            ),
+        ));
+    }
+
     public function announceAllForSearch(string $reindexId): int
     {
         $count = 0;

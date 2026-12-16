@@ -8,6 +8,7 @@ use App\Application\AddEntry\AddEntry;
 use App\Application\AddEntry\Data\NewEntry;
 use App\Application\ChangeEntry\ChangeEntry;
 use App\Application\ChangeEntry\Data\EntryChange;
+use App\Application\FollowExport\FollowExport;
 use App\Application\ImportExport\Data\ExportToImport;
 use App\Application\ImportExport\Data\ImportResult;
 use App\Application\ImportExport\ImportExport;
@@ -183,9 +184,10 @@ final class AdminGraphQLEndpointTest extends TestCase
 
     public function testAnImportAnswersItsCountsOrItsProblem(): void
     {
-        $import = StandIn::giving(new ImportResult(Source::ImdbRatings, 3, 2, 1, 0, []));
+        $import = StandIn::giving(new ImportResult(Source::ImdbRatings, 3, 2, 0, 1, 0, 0, []));
         $mutation = 'mutation { importImdbRatings(input: {path: "media/imports/r.csv"}) '
-            . '{ import { source read added alreadyThere skipped problems } userErrors { path code } } }';
+            . '{ import { source read added updated alreadyThere skipped goneFromSource problems } '
+            . 'userErrors { path code } } }';
 
         $answer = self::send(self::query($mutation), [ImportExport::class => $import]);
         $missing = self::send(
@@ -199,7 +201,14 @@ final class AdminGraphQLEndpointTest extends TestCase
 
         self::assertEquals(new ExportToImport('media/imports/r.csv', Source::ImdbRatings), $import->received());
         self::assertSame(['data' => ['importImdbRatings' => ['import' => [
-            'source' => 'imdb', 'read' => 3, 'added' => 2, 'alreadyThere' => 1, 'skipped' => 0, 'problems' => [],
+            'source' => 'imdb',
+            'read' => 3,
+            'added' => 2,
+            'updated' => 0,
+            'alreadyThere' => 1,
+            'skipped' => 0,
+            'goneFromSource' => 0,
+            'problems' => [],
         ], 'userErrors' => []]]], Responses::json($answer));
         self::assertSame(['data' => ['importImdbRatings' => ['import' => null, 'userErrors' => [
             ['path' => ['input', 'path'], 'code' => 'NO_SUCH_EXPORT'],
@@ -207,6 +216,47 @@ final class AdminGraphQLEndpointTest extends TestCase
         self::assertSame(['data' => ['importImdbRatings' => ['import' => null, 'userErrors' => [
             ['path' => ['input', 'path'], 'code' => 'UNREADABLE_EXPORT'],
         ]]]], Responses::json($unreadable));
+    }
+
+    public function testFollowRunsTheImportThatFollowsItsSourceAndAnswersItsCounts(): void
+    {
+        $follow = StandIn::giving(new ImportResult(Source::ImdbRatings, 5, 1, 2, 1, 1, 3, ['imdb:tt9: rating: x']));
+        $addOnly = StandIn::giving(new ImportResult(Source::ImdbRatings, 0, 0, 0, 0, 0, 0, []));
+
+        $answer = self::send(self::query(
+            'mutation { importImdbRatings(input: {path: "media/imports/r.csv", follow: true}) '
+            . '{ import { read added updated alreadyThere skipped goneFromSource problems } } }',
+        ), [FollowExport::class => $follow, ImportExport::class => $addOnly]);
+
+        self::assertEquals(new ExportToImport('media/imports/r.csv', Source::ImdbRatings), $follow->received());
+        self::assertSame(['data' => ['importImdbRatings' => ['import' => [
+            'read' => 5,
+            'added' => 1,
+            'updated' => 2,
+            'alreadyThere' => 1,
+            'skipped' => 1,
+            'goneFromSource' => 3,
+            'problems' => ['imdb:tt9: rating: x'],
+        ]]]], Responses::json($answer));
+    }
+
+    public function testTheWatchlistIsImportedAsItsOwnSourceAddingOnlyUnlessFollowed(): void
+    {
+        $result = new ImportResult(Source::ImdbWatchlist, 0, 0, 0, 0, 0, 0, []);
+        $mutation = 'mutation($follow: Boolean) { importImdbWatchlist(input: {path: "media/imports/w.csv", '
+            . 'follow: $follow}) { import { source } } }';
+
+        $addOnly = StandIn::giving($result);
+        $added = self::send(self::query($mutation), [ImportExport::class => $addOnly]);
+        $follow = StandIn::giving($result);
+        self::send(self::query($mutation, ['follow' => true]), [FollowExport::class => $follow]);
+
+        self::assertEquals(new ExportToImport('media/imports/w.csv', Source::ImdbWatchlist), $addOnly->received());
+        self::assertEquals(new ExportToImport('media/imports/w.csv', Source::ImdbWatchlist), $follow->received());
+        self::assertSame(
+            ['data' => ['importImdbWatchlist' => ['import' => ['source' => 'imdb-watchlist']]]],
+            Responses::json($added),
+        );
     }
 
     public function testAStoreThatIsDownIsAGraphQLError(): void

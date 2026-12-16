@@ -91,6 +91,14 @@ final class InMemoryEntries implements Entries, ListedEntries
         return array_values(array_unique($known));
     }
 
+    public function withSourceId(string $sourceId): ?Entry
+    {
+        return array_find(
+            $this->entries,
+            static fn (Entry $entry): bool => in_array($sourceId, $entry->sourceIds, true),
+        );
+    }
+
     public function fromSource(string $sourceIdPrefix): array
     {
         return array_values(array_filter(

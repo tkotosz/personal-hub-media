@@ -198,6 +198,19 @@ final readonly class PostgresEntries implements Entries, ListedEntries, Purger
         )));
     }
 
+    public function withSourceId(string $sourceId): ?Entry
+    {
+        return $this->read(function () use ($sourceId): ?Entry {
+            $row = $this->query(
+                'SELECT ' . self::COLUMNS . ' FROM entries e JOIN entry_sources known ON known.entry_id = e.id '
+                . 'WHERE known.source_id = ?',
+                [$sourceId],
+            )->fetch(PDO::FETCH_ASSOC);
+
+            return is_array($row) ? self::entry($row) : null;
+        });
+    }
+
     public function fromSource(string $sourceIdPrefix): array
     {
         return $this->read(fn (): array => array_values(array_map(

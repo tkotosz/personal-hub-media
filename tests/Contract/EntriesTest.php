@@ -119,6 +119,38 @@ final class EntriesTest extends TestCase
 
     /** @param Closure(): (Entries&ListedEntries) $adapter */
     #[DataProvider('adapters')]
+    public function testAnEntryIsFoundByOneOfItsSourceIdsDeletedOrNot(Closure $adapter): void
+    {
+        $entries = $adapter();
+        $at = new DateTimeImmutable('2026-12-13T20:00:00.001Z');
+        $details = self::details(new EntryFields(kind: 'anime', originalTitle: 'Hoshi no Umi', status: 'finished'));
+        $entries->add($details, ['myanimelist-anime:9000'], $at);
+        $listed = $entries->add(
+            $details,
+            ['imdb:tt9000001', 'myanimelist-anime:90001'],
+            new DateTimeImmutable('2026-12-13T20:00:00.002Z'),
+        );
+        $binned = $entries->add(
+            $details,
+            ['myanimelist-manga:90001'],
+            new DateTimeImmutable('2026-12-13T20:00:00.003Z'),
+        );
+        $entries->delete($binned->id, $at);
+
+        self::assertSame($listed->id, $entries->withSourceId('myanimelist-anime:90001')?->id);
+        self::assertSame($listed->id, $entries->withSourceId('imdb:tt9000001')?->id);
+        self::assertSame(
+            ['imdb:tt9000001', 'myanimelist-anime:90001'],
+            $entries->withSourceId('imdb:tt9000001')->sourceIds,
+            'with all its source ids',
+        );
+        self::assertNotNull($entries->withSourceId('myanimelist-manga:90001')?->deletedAt, 'in the bin too');
+        self::assertNull($entries->withSourceId('myanimelist-anime:9000%'), 'the id is no pattern');
+        self::assertNull($entries->withSourceId('myanimelist-anime:900'));
+    }
+
+    /** @param Closure(): (Entries&ListedEntries) $adapter */
+    #[DataProvider('adapters')]
     public function testAnEntryIsChangedDeletedAndRestored(Closure $adapter): void
     {
         $entries = $adapter();

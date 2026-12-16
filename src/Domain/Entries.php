@@ -62,6 +62,13 @@ interface Entries
     public function knownSourceIds(array $sourceIds): array;
 
     /**
+     * The entry with this source id (`myanimelist-anime:52991`), deleted or not; null when there is none.
+     *
+     * @throws RuntimeException the store is down
+     */
+    public function withSourceId(string $sourceId): ?Entry;
+
+    /**
      * Every entry with a source id that starts with the prefix (`imdb:`), deleted ones too: what
      * the hub has from a source it follows.
      *

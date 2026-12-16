@@ -6,6 +6,10 @@ namespace App\Tests\Ports\Http;
 
 use App\Application\AddEntry\AddEntry;
 use App\Application\AddEntry\Data\NewEntry;
+use App\Application\ApplyMyAnimeListEntry\ApplyMyAnimeListEntry;
+use App\Application\ApplyMyAnimeListEntry\Data\AppliedEntry;
+use App\Application\ApplyMyAnimeListEntry\Data\ListEntryToApply;
+use App\Application\ApplyMyAnimeListEntry\Data\Outcome;
 use App\Application\ChangeEntry\ChangeEntry;
 use App\Application\ChangeEntry\Data\EntryChange;
 use App\Application\FollowExport\FollowExport;
@@ -257,6 +261,84 @@ final class AdminGraphQLEndpointTest extends TestCase
             ['data' => ['importImdbWatchlist' => ['import' => ['source' => 'imdb-watchlist']]]],
             Responses::json($added),
         );
+    }
+
+    public function testAMyAnimeListEntrysTextsAreTheCommandAndItsOutcomeIsAnswered(): void
+    {
+        $apply = StandIn::giving(new AppliedEntry(Outcome::Updated, self::entry()));
+        $mutation = 'mutation($i: ApplyMyAnimeListEntryInput!) { applyMyAnimeListEntry(input: $i) '
+            . '{ outcome entry { id } userErrors { path code message } } }';
+
+        $answer = self::send(self::query($mutation, ['i' => [
+            'kind' => 'manga',
+            'malId' => '70001',
+            'title' => 'Kaze no Tegami',
+            'englishTitle' => 'Letters of Wind',
+            'mediaType' => 'light_novel',
+            'status' => 'completed',
+            'score' => '9',
+            'progress' => '40',
+            'total' => '40',
+            'startDate' => '2025-01-10',
+            'finishDate' => '',
+            'timesAgain' => '1',
+        ]]), [ApplyMyAnimeListEntry::class => $apply]);
+        $onlyRequired = StandIn::giving(new AppliedEntry(Outcome::InBin, self::entry()));
+        $inBin = self::send(
+            self::query($mutation, ['i' => ['kind' => 'anime', 'malId' => '1', 'title' => 'A', 'status' => 'dropped']]),
+            [ApplyMyAnimeListEntry::class => $onlyRequired],
+        );
+
+        self::assertEquals(new ListEntryToApply(
+            kind: 'manga',
+            malId: '70001',
+            title: 'Kaze no Tegami',
+            englishTitle: 'Letters of Wind',
+            mediaType: 'light_novel',
+            status: 'completed',
+            score: '9',
+            progress: '40',
+            total: '40',
+            startDate: '2025-01-10',
+            finishDate: '',
+            timesAgain: '1',
+        ), $apply->received());
+        self::assertSame(['data' => ['applyMyAnimeListEntry' => [
+            'outcome' => 'UPDATED',
+            'entry' => ['id' => self::ID],
+            'userErrors' => [],
+        ]]], Responses::json($answer));
+        self::assertEquals(
+            new ListEntryToApply('anime', '1', 'A', '', '', 'dropped', '', '', '', '', '', ''),
+            $onlyRequired->received(),
+            'a value not given is empty',
+        );
+        self::assertSame(['data' => ['applyMyAnimeListEntry' => [
+            'outcome' => 'IN_BIN',
+            'entry' => ['id' => self::ID],
+            'userErrors' => [],
+        ]]], Responses::json($inBin));
+    }
+
+    public function testARefusedMyAnimeListValueIsAUserErrorOnIt(): void
+    {
+        $answer = self::send(
+            self::query('mutation { applyMyAnimeListEntry(input: {kind: "anime", malId: "1", title: "A", '
+                . 'status: "watching", score: "11"}) { outcome entry { id } userErrors { path code message } } }'),
+            [ApplyMyAnimeListEntry::class => StandIn::giving(new InvalidEntry([
+                'score' => 'a score is 0 to 10 (0: not rated)',
+            ]))],
+        );
+
+        self::assertSame(['data' => ['applyMyAnimeListEntry' => [
+            'outcome' => null,
+            'entry' => null,
+            'userErrors' => [[
+                'path' => ['input', 'score'],
+                'code' => 'INVALID_ENTRY',
+                'message' => 'A score is 0 to 10 (0: not rated).',
+            ]],
+        ]]], Responses::json($answer));
     }
 
     public function testAStoreThatIsDownIsAGraphQLError(): void

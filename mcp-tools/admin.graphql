@@ -24,7 +24,7 @@ query MediaGetEntry($id: ID!)
 }
 
 mutation MediaAddEntry($input: CreateMediaEntryInput!)
-@mcpTool(name: "media_add_entry", description: "Adds something the owner watched, read or played (or wants to). Give at least one title, the kind and the status; a rating is out of 10 unless scale 5 is given. Links: only addresses you looked up, never guessed (a wrong IMDb or MyAnimeList link is worse than none). Check media_history first: the entry may be there already. userErrors explains a refused field.") {
+@mcpTool(name: "media_add_entry", description: "Adds something the owner watched, read or played (or wants to). For MOVIE in WANT_TO with a canonical IMDb title link, returns the existing IMDb entry unchanged if found. Give at least one title, the kind and the status; a rating is out of 10 unless scale 5 is given. Links: only addresses you looked up, never guessed (a wrong IMDb or MyAnimeList link is worse than none). Check media_history first: the entry may be there already. userErrors explains a refused field.") {
   createMediaEntry(input: $input) {
     entry { id kind title status rating { outOfTen } }
     userErrors { path code message }

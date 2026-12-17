@@ -113,3 +113,16 @@ Feature: Follow IMDb
     And the hub followed IMDb's ratings in "media/imports/ratings-december.csv"
     When the hub follows IMDb's ratings in "media/imports/ratings-december.csv"
     Then 3 entries were read: 0 added, 0 updated, 3 already there, 0 gone from IMDb
+
+  Scenario: Planning a movie already imported leaves its rating and title alone
+    When the owner plans IMDb movie "tt0001"
+    Then "Paper Rivers" is rated 7 out of 10 on 2026-11-01
+    And the movie "Paper Rivers" is kept, finished once, rated 7 out of 10
+
+  Scenario: A rating after planning updates the same movie
+    Given the owner plans IMDb movie "tt0004"
+    And the export "media/imports/ratings-next.csv" has
+      | source id   | kind  | title | status   | rating | rated on   |
+      | imdb:tt0004 | movie | Moon  | finished | 8      | 2026-12-05 |
+    When the hub follows IMDb's ratings in "media/imports/ratings-next.csv"
+    Then "New Moon" is rated 8 out of 10 on 2026-12-05

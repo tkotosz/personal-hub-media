@@ -78,6 +78,16 @@ final readonly class PostgresEntries implements Entries, ListedEntries, Purger
         $entry = new Entry(Uuid7::at($at), $details, $sourceIds, $at, $at);
 
         return $this->inTransaction(function () use ($entry, $at): Entry {
+            // Serialize planning and imports of the same movie, including two simultaneous taps.
+            foreach ($entry->sourceIds as $key) {
+                if (str_starts_with($key, 'imdb:')) {
+                    $this->pdo->prepare('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))')->execute([$key]);
+                    $existing = $this->withSourceId($key);
+                    if ($existing !== null) {
+                        return $existing;
+                    }
+                }
+            }
             $values = self::values($entry->details);
             $this->pdo->prepare(
                 'INSERT INTO entries (id, ' . implode(', ', array_keys($values)) . ', created_at, updated_at) '

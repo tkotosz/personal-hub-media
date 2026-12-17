@@ -135,3 +135,9 @@ export), and the ways in: `src/Presentation/Http/`, `src/Presentation/Cli/` (`db
 business rules), `tests/Unit/` (the export readers on made-up files in `tests/Fixtures/`),
 `tests/Ports/`, `tests/Contract/` (in memory and PostgreSQL), `tests/EndToEnd/`. Test data is
 made up; the owner's real exports never go into this repository.
+
+### Planning an IMDb discovery
+
+Creating a MOVIE in WANT_TO with an imdb link of the form https://www.imdb.com/title/tt1234567/
+uses the same imdb:tt1234567 identity as the export readers. It returns an existing entry unchanged
+or adds the planned movie once. Later ratings follow the normal import rules. Nothing is sent to IMDb.

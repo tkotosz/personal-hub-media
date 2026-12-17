@@ -59,6 +59,17 @@ final class AddEntryContext implements Context
         ]);
     }
 
+    #[When('/^the owner plans IMDb movie "(tt\d+)"$/')]
+    public function plan(string $id): void
+    {
+        $this->add(new EntryFields(
+            kind: 'movie',
+            originalTitle: 'New Moon',
+            status: 'want_to',
+            links: [['site' => 'imdb', 'url' => "https://www.imdb.com/title/$id/"]],
+        ));
+    }
+
     private function add(EntryFields $fields): void
     {
         $this->lastResult->value = $this->pipelines->run(AddEntry::class, new NewEntry($fields));

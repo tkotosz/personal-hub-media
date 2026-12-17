@@ -43,3 +43,8 @@ Feature: Add an entry
   Scenario: An entry not finished was finished no times
     When the owner adds the series "Night Ferry", want to
     Then the series "Night Ferry" is kept, finished 0 times
+
+  Scenario: Two taps on planning create one movie
+    When the owner plans IMDb movie "tt90001"
+    And the owner plans IMDb movie "tt90001"
+    Then it is announced and sent to search

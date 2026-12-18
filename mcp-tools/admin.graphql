@@ -71,6 +71,14 @@ mutation MediaImportGoodreads($path: String!)
   }
 }
 
+mutation MediaFollowGoodreads($path: String!)
+@mcpTool(name: "media_follow_goodreads", description: "Follow a Goodreads library CSV in media by Book Id. Add new books and update known shelves, nonzero ratings, missing finish dates and higher read counts. Preserve owner notes, missing and binned books. Review problems and goneFromSource.") {
+  followGoodreadsExport(input: { path: $path }) {
+    import { source read added updated alreadyThere skipped goneFromSource problems }
+    userErrors { path code message }
+  }
+}
+
 mutation MediaImportImdb($path: String!, $follow: Boolean = false)
 @mcpTool(name: "media_import_imdb", description: "Imports an IMDb ratings export (the CSV from Your Ratings → Export) the owner uploaded to the hub's files in the media folder (its path there): adds the rated titles the hub lacks, leaves the others as they are. With follow: true it follows IMDb: a title the hub has gets IMDb's score and day rated when they differ (a WANT_TO one becomes FINISHED), everything else stays the owner's; entries in the bin are never touched; goneFromSource counts rated IMDb titles no longer in the export (nothing is deleted). The owner uploads it at {ADMIN_URL}/browse?upload=1&folder=media first.") {
   importImdbRatings(input: { path: $path, follow: $follow }) {

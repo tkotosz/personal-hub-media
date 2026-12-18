@@ -60,9 +60,16 @@ final readonly class FollowEntries
                 ++$alreadyThere; // in the bin: never touched
                 continue;
             }
+            if (
+                $source === Source::Goodreads && $entry !== null && count($problems) < self::PROBLEMS
+                && $entry->details->finishedOn !== null && $imported->fields->finishedOn !== null
+                && $entry->details->finishedOn->asString() !== $imported->fields->finishedOn
+            ) {
+                $problems[] = $imported->sourceIds[0] . ': kept a different finish date';
+            }
             $fields = $entry === null
                 ? $imported->fields
-                : $source->follow($entry->details->fields(), $imported->fields);
+                : $source->follow($entry->details->fields(), $imported->fields, $imported->knownShelf);
             if ($fields === null) {
                 ++$alreadyThere; // nothing the source owns differs
                 continue;
@@ -84,6 +91,20 @@ final readonly class FollowEntries
             }
             foreach ($entry->sourceIds as $sourceId) {
                 $known[$sourceId] = $entry;
+            }
+        }
+
+        if ($source === Source::Goodreads) {
+            foreach ($known as $id => $entry) {
+                if (count($problems) >= self::PROBLEMS) {
+                    break;
+                }
+                if (
+                    $entry->deletedAt === null && str_starts_with($id, $source->sourceIdPrefix())
+                    && !array_any($entry->sourceIds, static fn (string $key): bool => isset($listed[$key]))
+                ) {
+                    $problems[] = $id . ': missing from library, check for a different edition';
+                }
             }
         }
 

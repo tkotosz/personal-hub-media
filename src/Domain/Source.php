@@ -39,12 +39,29 @@ enum Source: string
      * An entry the hub has, as following this source changes it; null when it changes nothing.
      * IMDb's ratings own the score and the day rated, nothing else (the owner's status, titles,
      * notes and links stay), except that a title still wanted becomes finished, once: a rating
-     * means it was watched. A row with no score is no rating and changes nothing. The other
-     * sources own nothing: what the hub has of them stays the owner's.
+     * means it was watched. A row with no score is no rating and changes nothing.
+     * Goodreads can update reading status, stars, finish date and count.
      */
     #[NoThrow]
-    public function follow(EntryFields $kept, EntryFields $imported): ?EntryFields
+    public function follow(EntryFields $kept, EntryFields $imported, bool $knownShelf = true): ?EntryFields
     {
+        if ($this === self::Goodreads) {
+            $fields = [];
+            if ($knownShelf) {
+                $fields[] = 'status';
+            }
+            if ($imported->ratingScore !== null && $imported->ratingScore >= 1 && $imported->ratingScore <= 5) {
+                $fields[] = 'rating';
+            }
+            if ($kept->finishedOn === null && $imported->finishedOn !== null) {
+                $fields[] = 'finishedOn';
+            }
+            if (($imported->times ?? 0) > ($kept->times ?? 0)) {
+                $fields[] = 'times';
+            }
+            $followed = $kept->overlay($imported, $fields);
+            return self::followed($followed) === self::followed($kept) ? null : $followed;
+        }
         if ($this !== self::ImdbRatings || $imported->ratingScore === null) {
             return null;
         }
@@ -61,7 +78,7 @@ enum Source: string
     /**
      * Whether this source's export lists an entry like this one, so that one missing from it is
      * gone from the source: IMDb's ratings list the rated titles, its watchlist the wanted ones.
-     * The hub follows only IMDb: nothing of the others is counted gone.
+     * Goodreads lists every active book with a Goodreads source id.
      */
     #[NoThrow]
     public function lists(EntryDetails $details): bool
@@ -69,7 +86,8 @@ enum Source: string
         return match ($this) {
             self::ImdbRatings => $details->rating !== null,
             self::ImdbWatchlist => $details->status === Status::WantTo,
-            self::MyAnimeList, self::Goodreads, self::SteamGamesPage => false,
+            self::Goodreads => true,
+            self::MyAnimeList, self::SteamGamesPage => false,
         };
     }
 
@@ -81,6 +99,7 @@ enum Source: string
     #[NoThrow]
     private static function followed(EntryFields $fields): array
     {
-        return [$fields->ratingScore, $fields->ratingScale, $fields->ratedOn, $fields->status, $fields->times];
+        return [$fields->ratingScore, $fields->ratingScale, $fields->ratedOn, $fields->status, $fields->times,
+            $fields->finishedOn];
     }
 }

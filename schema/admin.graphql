@@ -317,6 +317,8 @@ type Mutation {
   importMyAnimeListExport(input: ImportMediaExportInput!): ImportMediaExportPayload!
   "Imports a Goodreads library export (CSV); adds only what the hub lacks."
   importGoodreadsExport(input: ImportMediaExportInput!): ImportMediaExportPayload!
+  "Follow Goodreads by Book Id. Preserve owner edits, missing and binned books."
+  followGoodreadsExport(input: ImportMediaExportInput!): ImportMediaExportPayload!
   "Imports an IMDb ratings export (CSV); adds only what the hub lacks, or follows IMDb with follow: true."
   importImdbRatings(input: ImportImdbExportInput!): ImportMediaExportPayload!
   "Imports an IMDb watchlist export (CSV) as wanted titles; adds only what the hub lacks, or follows IMDb with follow: true."

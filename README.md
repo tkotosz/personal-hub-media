@@ -141,3 +141,13 @@ made up; the owner's real exports never go into this repository.
 Creating a MOVIE in WANT_TO with an imdb link of the form https://www.imdb.com/title/tt1234567/
 uses the same imdb:tt1234567 identity as the export readers. It returns an existing entry unchanged
 or adds the planned movie once. Later ratings follow the normal import rules. Nothing is sent to IMDb.
+
+### Following Goodreads
+
+Manual `importGoodreadsExport` and `media_import_goodreads` still add only missing books.
+Use `followGoodreadsExport` or `media_follow_goodreads` for a full library CSV in Files
+under `media/`. The operation matches Goodreads Book Id, adds new editions separately and
+updates recognized reading statuses, nonzero ratings on a five-star scale, higher read
+counts and missing finish dates. It preserves conflicting dates and owner edits.
+Check the returned problems for date conflicts and missing editions. Missing books remain
+in Media, and books in the bin stay there. Repeating the same import is safe.

@@ -80,6 +80,8 @@ final class AdminSubgraph
                     => $this->import($args, Source::MyAnimeList),
                 'Mutation.importGoodreadsExport' => fn (mixed $root, array $args): array
                     => $this->import($args, Source::Goodreads),
+                'Mutation.followGoodreadsExport' => fn (mixed $root, array $args): array
+                    => $this->import($args, Source::Goodreads, true),
                 'Mutation.importImdbRatings' => fn (mixed $root, array $args): array
                     => $this->import($args, Source::ImdbRatings),
                 'Mutation.importImdbWatchlist' => fn (mixed $root, array $args): array
@@ -198,12 +200,12 @@ final class AdminSubgraph
      * @param array<string, mixed> $args
      * @return array<string, mixed>
      */
-    private function import(array $args, Source $source): array
+    private function import(array $args, Source $source, bool $follow = false): array
     {
         $input = Arguments::input($args);
         $path = Arguments::string($input, 'path');
         $command = new ExportToImport($path, $source);
-        $result = ($input['follow'] ?? false) === true
+        $result = $follow || ($input['follow'] ?? false) === true
             ? $this->pipelines->run(FollowExport::class, $command)
             : $this->pipelines->run(ImportExport::class, $command);
 

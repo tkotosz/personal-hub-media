@@ -8,7 +8,10 @@ namespace App\Domain;
 final readonly class ImportedEntry
 {
     /** @param non-empty-list<string> $sourceIds */
-    public function __construct(public array $sourceIds, public EntryFields $fields)
-    {
+    public function __construct(
+        public array $sourceIds,
+        public EntryFields $fields,
+        public bool $knownShelf = true,
+    ) {
     }
 }
